@@ -103,7 +103,7 @@ function syncBand(){
  if(state==='pause')return
  let scene=''
  if(state==='play'&&league){
-  if(halftimeLeft>0)scene='halftime'
+  if(halftimeLeft>0&&!halftimeTransition)scene='halftime'
   else if(timeoutLeft>0)scene='timeout'
   else if(introLeft>0||tip&&tip.time<0)scene='pregame'
   else if(!tip&&!flight&&!free&&!looseBall&&!pendingFoul){
@@ -155,7 +155,7 @@ function cycleMatchKit(t){
  if(menuSide==='uniformPanel'&&uniformTeam===team)uniformEditor()
 }
 function refreshSetupArena(){
- const key=home+':'+crowdTheme
+ const key=home+':'+away+':'+crowdTheme
  if(key===setupArenaKey)return
  setupArenaKey=key
  renderSetupArena($('setupArena'));$('venueName').textContent=currentVenue()[0].toUpperCase()

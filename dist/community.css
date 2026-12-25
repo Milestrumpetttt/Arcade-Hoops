@@ -51,3 +51,15 @@ html:has(body.community-open),body.community-open{touch-action:pan-y!important}
 #communityPage button{touch-action:manipulation}
 
 body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #settingsFeedback, body.limited-access #settingsChangelog, body.limited-access #college, body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
+
+/* Match the game console rather than give staff tools a separate visual style. */
+#communityPage{background:#161a20;color:#f4f1e9}
+#communityPage header{background:#20252b;border-bottom:3px solid var(--team-accent,#ffd168)}
+#communityPage h2{font:clamp(19px,2.3vw,28px)/1.25 ArcadeHardwood,monospace;letter-spacing:0}
+#communityPage .community-card{background:#1e2329;border:1px solid #454b53;border-radius:0}
+#communityPage button,#communityLauncher,#communityGameSettings{font-family:ArcadeHardwood,monospace;background:#242a31;border:1px solid #60666d;border-radius:0;box-shadow:none}
+#communityPage button:hover,#communityPage button:focus-visible,#communityPage button[aria-current="page"],#communityPage .primary{background:var(--team-accent,#ffd168);color:var(--team-text,#161a20);border-color:var(--team-accent,#ffd168)}
+#communityPage input,#communityPage textarea,#communityPage select{background:#101419;border-color:#626972}
+#communityPage .community-thread{background:#242a31;border-color:#454b53;font:15px/1.35 system-ui,sans-serif}
+#communityPage .community-message{background:#191d22}
+#communityLauncher:hover,#communityGameSettings:hover{background:var(--team-accent,#ffd168);color:var(--team-text,#161a20)}

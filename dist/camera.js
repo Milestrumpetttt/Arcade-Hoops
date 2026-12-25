@@ -3,9 +3,10 @@
 let cameraMode='sideline'
 try{const saved=localStorage.getItem('rbbl.camera');if(['sideline','endline','courtside','behindHigh','behindLow','director'].includes(saved))cameraMode=saved}catch{}
 let preferredCamera=cameraMode
+let camTargetZ=0,directorView='wide',directorNext=0,directorPossession=-1,directorCrowd=null,directorCrowdStart=-1,camMoveBasis=null
 let camYaw=-Math.PI/2,camTilt=.70,camCos=0,camSin=-1,camCo=Math.sqrt(1-.7*.7)
 const cameraNames={sideline:'SIDELINE',endline:'BROADCAST',courtside:'FLOOR BROADCAST',behindHigh:'BEHIND HIGH',behindLow:'BEHIND LOW',director:'DIRECTOR'}
-let camBowl=null,camFanAtlas=null,camAtlasTheme='',camSign=1,camX=320,camY=224,camD=420,camBlend=0,camPending=0,camTrackAt=0,camClock=0,camFloors=null,camMatch=-1,perfectRun=0,perfectRunAt=-100
+let camBowl=null,camBowlKey='',camSign=1,camX=320,camY=224,camD=420,camBlend=0,camPending=0,camTrackAt=0,camClock=0,camFloors=null,camMatch=-1,perfectRun=0,perfectRunAt=-100
 function perspectiveOn(){return cameraMode!=='sideline'}
 function refreshCameraLabels(){
  for(const id of ['cameraSetting','cameraLobby']){const e=$(id);if(e)e.textContent='CAMERA: '+cameraNames[cameraMode]}
@@ -15,41 +16,92 @@ function cycleCamera(){
  const values=['sideline','endline','courtside','behindHigh','behindLow','director'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
  if(previous==='sideline'&&state==='play'){camTilt=.96;camCo=Math.sqrt(1-.96*.96);camCos=0;camSin=-1;camD=570;camYaw=-Math.PI/2;camX=320;camY=224}
  preferredCamera=cameraMode;try{localStorage.setItem('rbbl.camera',cameraMode)}catch{}
- camSign=1;camBlend=0;camPending=0;refreshCameraLabels()
+ camSign=1;camBlend=0;camPending=0;camMoveBasis=null;directorNext=0;directorCrowd=null;refreshCameraLabels()
  if(state==='play')say(cameraNames[cameraMode]+' CAMERA',.85)
 }
 function resetCamera(){
  cameraMode=preferredCamera;refreshCameraLabels()
- camSign=1;camYaw=-Math.PI/2;camTilt=.70;camCos=0;camSin=-1;camCo=Math.sqrt(1-.7*.7);camX=320;camY=224;camD=620;camBlend=camPending=0;camTrackAt=time;camClock=time;camFloors=null;camMatch=-1;camBowl=null;camFanAtlas=null;camAtlasTheme='';perfectRun=0;perfectRunAt=-100
+ camTargetZ=0;directorView='wide';directorNext=0;directorPossession=-1;directorCrowd=null;directorCrowdStart=-1;camMoveBasis=null;camSign=1;camYaw=-Math.PI/2;camTilt=.70;camCos=0;camSin=-1;camCo=Math.sqrt(1-.7*.7);camX=320;camY=224;camD=620;camBlend=camPending=0;camTrackAt=time;camClock=time;camFloors=null;camMatch=-1;camBowl=null;camBowlKey='';perfectRun=0;perfectRunAt=-100
 }
 function resetMenuCamera(){cameraMode=preferredCamera;refreshCameraLabels()}
 function cameraInput(x,y){
- // Behind views use screen-relative movement, including during camera swivels.
- // Broadcast and 2D views keep their existing court-relative controls.
- if(cameraMode!=='behindHigh'&&cameraMode!=='behindLow')return [x,y]
- return [-camSin*x-camCos*y, camCos*x-camSin*y]
+ // Behind views are screen relative. Latch the direction basis until the
+ // stick / movement keys are released so a swivel cannot reverse a drive.
+ if(cameraMode!=='behindHigh'&&cameraMode!=='behindLow'){camMoveBasis=null;return [x,y]}
+ if(Math.hypot(x,y)<.08){camMoveBasis=null;return [0,0]}
+ const [sin,cos]=camMoveBasis??=[camSin,camCos]
+ return [-sin*x-cos*y,cos*x-sin*y]
+}
+const directorAngles={
+ wide:{yaw:-Math.PI/2,tilt:.84,distance:790},
+ sideline:{yaw:-Math.PI/2,tilt:.73,distance:660},
+ wing:{yaw:-1.10,tilt:.73,distance:645},
+ baseline:{yaw:-2.03,tilt:.69,distance:650},
+ drive:{yaw:-1.32,tilt:.70,distance:560},
+ shot:{yaw:-1.72,tilt:.77,distance:680}
+}
+function directorTarget(subject){
+ const possession=owner?.t??0,sign=possession?-1:1
+ const stopped=timeoutLeft>3||injuryLeft>1.15
+ if(stopped&&camBowl&&!(free||tip||flight)){
+  if(!directorCrowd){
+   const section=camBowl.entries.filter(e=>e.j===0&&e.row>=3&&e.row<=8&&e.fans.length)
+   const fans=section.flatMap(e=>e.fans).filter(f=>f.p[0]>190&&f.p[0]<480)
+   const seat=fans[Math.floor(fans.length*.52)]
+   if(seat){directorCrowd=seat.p.slice();directorCrowdStart=time}
+  }
+  if(directorCrowd&&time-directorCrowdStart<5){
+   directorView='crowd'
+   return {yaw:-1.57,tilt:.61,distance:340,x:directorCrowd[0],y:directorCrowd[1],z:directorCrowd[2]+19}
+  }
+ }else{directorCrowd=null;directorCrowdStart=-1}
+ const live=!(tip||dead||throwIn||timeoutLeft||injuryLeft||free)
+ const distanceToHoop=owner?dist(owner,rim(possession)):200
+ const isFinish=flight?.shot&&(flight.dunk||flight.layup)
+ let desired=tip||timeoutLeft||injuryLeft?'wide':free?'sideline':isFinish?'drive':flight?.shot?'shot':distanceToHoop<95&&live?'drive':null
+ if(possession!==directorPossession){directorPossession=possession;directorNext=time+2.5;directorView='wide'}
+ if(!desired){
+  if(time>=directorNext||!directorAngles[directorView]){
+   const sequence=['sideline','wing','baseline','wide'],i=sequence.indexOf(directorView)
+   directorView=sequence[(i+1)%sequence.length];directorNext=time+5.5
+  }
+  desired=directorView
+ }else if(desired!==directorView&&time>=directorNext-.8){directorView=desired;directorNext=time+2.0}
+ const a=directorAngles[desired]||directorAngles.wide
+ // Keep all live angles looking from the same sideline so court-relative
+ // controls remain consistent. Replays are free to move behind the basket.
+ let x=clamp(subject.x,138,502),y=224+(subject.y-224)*.18,z=0
+ if(flight?.shot){const h=rim(flight.p.t);x=clamp(flight.x*.43+h.x*.57,146,494)}
+ else if(throwIn||free)x=clamp(subject.x,150,490)
+ if(tip){x=320;y=224}
+ const yaw=desired==='drive'?-Math.PI/2+sign*.30:desired==='wing'||desired==='baseline'?-Math.PI/2+(a.yaw+Math.PI/2)*sign:a.yaw
+ return {yaw,tilt:a.tilt,distance:a.distance,x,y,z}
 }
 function followCamera(){
  const dt=clamp(time-camClock,1/120,.1);camClock=time
- // Keep left and right tied to the court; a broadcast swivel never reverses input.
  const subject=tip?{x:320,y:224}:looseBall||owner||focus||{x:320,y:224}
- const shot=flight?.shot,highlight=lock>0&&lastMade?.dunk
- const behind=cameraMode==='behindHigh'||cameraMode==='behindLow',k=1-Math.exp(-dt*3.7),x=clamp(subject.x,150,490),directorPhase=Math.floor(time/7)%4,directorYaw=[-1.2,-1.9,.15,Math.PI-.15][directorPhase],wantYaw=cameraMode==='director'?directorYaw:behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*(cameraMode==='courtside'?.38:.22)
- let yawDelta=Math.atan2(Math.sin(wantYaw-camYaw),Math.cos(wantYaw-camYaw));camYaw+=yawDelta*k;camCos=Math.cos(camYaw);camSin=Math.sin(camYaw)
- camTilt+=((cameraMode==='behindLow'?.48:cameraMode==='behindHigh'?.82:cameraMode==='courtside'?.58:.76)+(tip?.04:0)-camTilt)*k;camCo=Math.sqrt(1-camTilt*camTilt)
- const crowdPan=cameraMode==='director'&&(dead||throwIn||timeoutLeft)&&directorPhase===3;camX+=((crowdPan?280:x)-camX)*k;camY+=((crowdPan?100:224+(subject.y-224)*.23)-camY)*k
- camD+=((cameraMode==='behindLow'?590:cameraMode==='behindHigh'?750:cameraMode==='courtside'?510:650)+(tip?45:0)-(highlight?40:shot?18:0)-camD)*k
+ const x=clamp(subject.x,150,490),behind=cameraMode==='behindHigh'||cameraMode==='behindLow'
+ const normal={yaw:behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*(cameraMode==='courtside'?.38:.22),
+ tilt:cameraMode==='behindLow'?.48:cameraMode==='behindHigh'?.82:cameraMode==='courtside'?.58:.76,
+ distance:cameraMode==='behindLow'?590:cameraMode==='behindHigh'?750:cameraMode==='courtside'?510:650,x,y:224+(subject.y-224)*.23,z:0}
+ const target=cameraMode==='director'?directorTarget(subject):normal
+ const k=1-Math.exp(-dt*(cameraMode==='director'?2.8:3.7))
+ const dyaw=Math.atan2(Math.sin(target.yaw-camYaw),Math.cos(target.yaw-camYaw))
+ camYaw+=dyaw*k;camCos=Math.cos(camYaw);camSin=Math.sin(camYaw)
+ camTilt+=(clamp(target.tilt+(tip?.035:0),.4,.96)-camTilt)*k;camCo=Math.sqrt(1-camTilt*camTilt)
+ camX+=(target.x-camX)*k;camY+=(target.y-camY)*k;camTargetZ+=(target.z-camTargetZ)*k
+ camD+=(target.distance+(tip?36:0)-(cameraMode!=='director'&&flight?.shot?18:0)-camD)*k
  camSign=1;camBlend=0
 }
 function cameraDepth(x,y,z=0){
  const v=(x-camX)*camCos+(y-camY)*camSin
- return camD+v*camCo-z*camTilt
+ return camD+v*camCo-(z-camTargetZ)*camTilt
 }
 function cameraProject(x,y,z=0){
  const v=(x-camX)*camCos+(y-camY)*camSin,co=camCo
  const depth=cameraDepth(x,y,z),s=500/Math.max(108,depth)
  const u=(y-camY)*camCos-(x-camX)*camSin
- return {x:320+u*1.14*s,y:203+(-v*camTilt-z*co)*s,s,depth}
+ return {x:320+u*1.14*s,y:203+(-v*camTilt-(z-camTargetZ)*co)*s,s,depth}
 }
 function camPolygon(points,color,outline){
  const depth=p=>cameraDepth(...p)
@@ -106,38 +158,98 @@ function camFloor(){
  }
  c.restore()
 }
-function prepareMatchArena(){buildCamBowl();buildCamFanAtlas();prepareCameraFloor()}
-// Same spectator/seat and marching-band art that the 2D camera uses.
-// Build a small sprite atlas once, so a tightly packed bowl can be rendered
-// with one draw call per person rather than hundreds of individual limbs.
-function buildCamFanAtlas(){
- const old=c,t=document.createElement('canvas');t.width=24*60;t.height=34*6
- const g=t.getContext('2d');g.imageSmoothingEnabled=false
- try{c=g
-  for(let n=0;n<60;n++){
-   const x=n*24+12,i=n%30,isAway=n>=30,team=teams[isAway?away:home]
-   crowdPerson(x,31,team,i,true,'down')
-   crowdPerson(x,65,team,i,true,'right')
-   crowdChair(x,99);standingFan({x,y:99,i,group:'fan',away:isAway},0,true)
-   bandFan({x,y:133,i,row:0,group:'band'},false)
-   crowdPerson(x,167,team,i,true,'up')
-   crowdChair(x,201);standingFan({x,y:201,i,group:'fan',away:isAway},0,false)
-  }
- }finally{c=old}
- camFanAtlas=t;camAtlasTheme=home+':'+away+':'+crowdTheme
+function prepareMatchArena(){buildCamBowl()}
+// All spectators are volumetric low-poly models in world space. The tiny
+// distant models use simplified cuboids; foreground spectators have separate
+// chairs, thighs, shins, shoes, arms, heads and instruments. No flat sprites
+// are used for people in a 3D stadium view.
+const fanFaceColors=new Map()
+function fanPaint(color){
+ if(!fanFaceColors.has(color))fanFaceColors.set(color,[shadeHex(color,.27),shadeHex(color,.12),color])
+ return fanFaceColors.get(color)
 }
-function camFan(f,waves){
- const p=cameraProject(...f.p);if(p.depth<115||p.x<-25||p.x>665||p.y<-22||p.y>390)return
- const s=clamp(p.s*1.04,.30,1.55),i=f.i,n=i%30+(f.group==='away'?30:0),bandGroup=f.group==='band',student=f.group==='student'
- const surge=crowdEvent?time-crowdEvent.at-Math.abs(f.p[0]-crowdEvent.x)/270-f.row*.055:-1
- const wave=waveDistance(waves,f.p[0],f.p[1])<.28,local=time*(time<crowdBoostUntil?6:2.5)+i*.27
- const standing=!bandGroup&&(student||wave||surge>=0&&surge<5.2&&i%5!==0||time<crowdBoostUntil&&Math.sin(local)>.65)
- const lateral=(320-f.p[0])*(-camSin)+(224-f.p[1])*camCos,forward=(320-f.p[0])*camCos+(224-f.p[1])*camSin
- const which=bandGroup?3:standing?(wave||surge>=0&&surge<5.2?2:5):Math.abs(lateral)>Math.abs(forward)*.7?1:forward>0?4:0
- const jump=bandGroup&&typeof bandActive!=='undefined'&&bandActive?Math.sin(local*2)*s*1.4:standing&&(wave||time<crowdWildUntil)?Math.max(0,Math.sin(local*1.9))*s*4:0
- const w=Math.max(7,24*s),h=Math.max(10,34*s)
- if(lateral<0&&which===1){c.save();c.translate(p.x,p.y-jump);c.scale(-1,1);c.drawImage(camFanAtlas,n*24,which*34,24,34,-w/2,-31*s,w,h);c.restore()}
- else c.drawImage(camFanAtlas,n*24,which*34,24,34,p.x-w/2,p.y-31*s-jump,w,h)
+function fanAppearance(i,group){
+ const band=group==='band',skin=['#b97550','#e5ad82','#794a37','#efc298','#a26147'][i%5],
+ hair=['#302621','#241f25','#634734','#a7774a','#3f2d24'][i%5]
+ return {shirt:fanPaint(band?teams[home][3]:fanColor(teams[group==='away'?away:home],i)),
+ skin:fanPaint(skin),hair:fanPaint(hair),pants:fanPaint(['#27313d','#3b4755','#46515d','#25303e'][i%4]),
+ shoes:fanPaint(['#d9d4c7','#2c333a','#686e72','#292d35','#ada79a'][i%5]),
+ chair:fanPaint(['#283340','#35414d','#404a56'][i%3]),brass:fanPaint('#d9aa4d'),trim:fanPaint(teams[home][2])}
+}
+function makeCamFan(p,i,row,group){
+ const dx=320-p[0],dy=224-p[1],len=Math.hypot(dx,dy)||1
+ return {p,i,row,group,fx:dx/len,fy:dy/len,angle:crowdAngle(p[0],p[1]),colors:fanAppearance(i,group)}
+}
+function fanFace(batch,color,a,b,d,e){
+ let path=batch.get(color);if(!path){path=[];batch.set(color,path)}
+ path.push(a[0],a[1],b[0],b[1],d[0],d[1],e[0],e[1])
+}
+function flushFanFaces(batch){
+ for(const [color,points] of batch){c.fillStyle=color;c.beginPath()
+  for(let j=0;j<points.length;j+=8){c.moveTo(points[j],points[j+1]);c.lineTo(points[j+2],points[j+3]);c.lineTo(points[j+4],points[j+5]);c.lineTo(points[j+6],points[j+7]);c.closePath()}
+  c.fill()
+ }
+ batch.clear()
+}
+function camFan(f,waves,batches){
+ const p=cameraProject(...f.p);if(p.depth<122||p.x<-35||p.x>675||p.y<-35||p.y>420)return
+ const [X,Y,Z]=f.p,fx=f.fx,fy=f.fy,rx=fy,ry=-fx,band=f.group==='band',student=f.group==='student',i=f.i
+ const surge=crowdEvent?time-crowdEvent.at-Math.abs(X-crowdEvent.x)/270-f.row*.055:-1
+ const wave=waves.some(a=>{const d=Math.abs(f.angle-a);return Math.min(d,Math.PI*2-d)<.28})
+ const local=time*(time<crowdBoostUntil?6:2.5)+i*.27
+ const standing=!band&&(student||wave||surge>=0&&surge<5.2&&i%5!==0||time<crowdBoostUntil&&Math.sin(local)>.65)
+ const jump=standing&&(wave||time<crowdWildUntil)?Math.max(0,Math.sin(local*1.9))*2.7:0
+ const colors=f.colors,detail=p.s>.86,close=p.s>1.7
+ // The projected basis is the first derivative of the perspective camera at
+ // this seat. It preserves the depth, facing and foreshortening of every box.
+ // It is substantially cheaper than transforming all eight vertices per limb.
+ const F=cameraProject(X+fx,Y+fy,Z),R=cameraProject(X+rx,Y+ry,Z),U=cameraProject(X,Y,Z+1)
+ const Ax=R.x-p.x,Ay=R.y-p.y,Bx=F.x-p.x,By=F.y-p.y,Cx=U.x-p.x,Cy=U.y-p.y
+ const point=(x,y,z)=>[p.x+Ax*x+Bx*y+Cx*z,p.y+Ay*x+By*y+Cy*z]
+ const front=F.depth<p.depth,side=R.depth<p.depth
+ function part(layer,x0,x1,y0,y1,z0,z1,color){
+  const a=point(x0,y0,z0),b=point(x1,y0,z0),d=point(x0,y1,z0),e=point(x1,y1,z0),A=point(x0,y0,z1),B=point(x1,y0,z1),D=point(x0,y1,z1),E=point(x1,y1,z1)
+  const batch=batches[layer]
+  fanFace(batch,color[0],...(side?[b,e,E,B]:[d,a,A,D]))
+  fanFace(batch,color[1],...(front?[e,d,D,E]:[a,b,B,A]))
+  fanFace(batch,color[2],A,B,E,D)
+ }
+ const height=standing?jump:0,seat=standing?0:2.6
+ // The chair back is physically behind the fan and visible from the back.
+ const chairLayer=front?0:5
+ part(chairLayer,-3.1,3.1,-2.7,-1.9,1.0,7.1,colors.chair)
+ if(detail){part(0,-3.1,3.1,-2.5,2.2,2.4,3.1,colors.chair);part(0,-2.6,-2.0,-2.0,-1.4,0,2.6,colors.chair);part(0,2.0,2.6,-2.0,-1.4,0,2.6,colors.chair)}
+ if(standing){
+  if(detail){for(const d of [-1,1]){const leg=d*1.35;part(1,leg-1.0,leg+1.0,-.7,.8,height+.6,height+6.5,colors.pants);part(1,leg-1.1,leg+1.1,-.75,1.75,height,height+.75,colors.shoes)}}
+  else part(1,-2.2,2.2,-.8,.9,height,height+5.8,colors.pants)
+ }else if(detail){
+  for(const d of [-1,1]){const leg=d*1.35;part(1,leg-1.05,leg+1.05,-1.1,2.1,2.8,4.15,colors.pants);part(1,leg-.78,leg+.78,1.25,2.45,.75,3.1,colors.pants);part(1,leg-1,leg+1,1.0,3.0,0,.8,colors.shoes)}
+ }else part(1,-2.2,2.2,-1.1,2.4,1.1,3.9,colors.pants)
+ const hip=standing?6.15+height:3.8,chest=hip+4.85,head=chest+.25
+ part(2,-2.4,2.4,-1.25,1.35,hip,chest,colors.shirt)
+ if(detail){
+  const raised=standing&&(wave||surge>=0&&surge<5.2||student&&Math.sin(local)>.35)
+  for(const d of [-1,1]){
+   const x=d*2.8
+   if(raised){part(3,x-.7,x+.7,-.4,.8,chest-1,chest+3.1,colors.skin)}
+   else{part(3,x-.7,x+.7,-.6,1.3,hip+.45,chest-.45,colors.skin)}
+  }
+  if(band){part(3,-.65,.65,1.35,1.55,hip+.35,chest-.2,colors.trim);part(3,-.2,2.9,1.4,2.6,chest-2.1,chest-.95,colors.brass);part(3,2.0,3.0,1.0,3.1,chest-2.4,chest-.65,colors.brass)}
+ }
+ part(4,-1.72,1.72,-1.24,1.24,head,head+3.25,colors.skin)
+ part(4,-1.8,1.8,-1.32,1.32,head+2.65,head+3.55,band?colors.shirt:colors.hair)
+ if(band)part(4,-.35,.35,-.35,.35,head+3.55,head+4.7,colors.trim)
+ if(close&&front){
+  // Small individually projected eyes, and the front of the home jersey.
+  const A=point(-.95,1.25,head+1.8),B=point(-.48,1.25,head+1.8),D=point(-.48,1.25,head+1.45),E=point(-.95,1.25,head+1.45)
+  fanFace(batches[4],'#23212a',A,B,D,E)
+  const a=point(.48,1.25,head+1.8),b=point(.95,1.25,head+1.8),d=point(.95,1.25,head+1.45),e=point(.48,1.25,head+1.45);fanFace(batches[4],'#23212a',a,b,d,e)
+ }
+}
+function drawFanRow(fans,waves){
+ const batches=Array.from({length:6},()=>new Map())
+ for(const f of fans)camFan(f,waves,batches)
+ for(const batch of batches)flushFanFaces(batch)
 }
 function buildCamBowl(){
  const profile=arenaProfile(),{rows,md}=profile,ring=arenaRing
@@ -158,14 +270,14 @@ function buildCamBowl(){
     if(n>0)aisles.push([mix(A,B,a),mix(A,B,lo),mix(D,C,olo),mix(D,C,a)])
     if(n<sections-1)aisles.push([mix(A,B,hi),mix(A,B,b),mix(D,C,b),mix(D,C,ohi)])
     if(concourse)continue
-    const P=mix(A,B,lo),Q=mix(A,B,hi),R=mix(D,C,olo),S=mix(D,C,ohi),L=mix(P,R,.64),T=mix(Q,S,.64),count=Math.max(1,Math.round(Math.hypot(T[0]-L[0],T[1]-L[1])/(j%2?5.5:6.8)))
+    const P=mix(A,B,lo),Q=mix(A,B,hi),R=mix(D,C,olo),S=mix(D,C,ohi),L=mix(P,R,.64),T=mix(Q,S,.64),count=Math.max(1,Math.round(Math.hypot(T[0]-L[0],T[1]-L[1])/(j%2?6.5:7.2)))
     for(let seat=0;seat<count;seat++){
      const p=mix(mix(P,R,.64),mix(Q,S,.64),(seat+.5)/count)
      // College band sits in one lower-bowl block, student section alongside.
      // NBA games never render either special section.
      let group=arenaFanGroup(profile,row,j,n,sections)
      if(group==='fan'&&awayFanSeat(j,n,row,seat))group='away'
-     fans.push({p,i:(row*83+j*47+n*19+seat*7)%210,row,side:j===0?-1:j===4?1:0,group})
+     fans.push(makeCamFan(p,(row*83+j*47+n*19+seat*7)%210,row,group))
     }
    }
    entries.push({j,row,concourse,face:[A,B,C,D],riser:[D,C,up[k],up[j]],aisles,fans,mid:mix(mix(A,B,.5),mix(C,D,.5),.5)})
@@ -174,12 +286,12 @@ function buildCamBowl(){
  }
  const inner=ring(radius,z,west,wz),outer=ring(radius+4,z+56,west+4,wz+56)
  for(let j=0;j<8;j++){const k=(j+1)%8;walls.push({j,face:[inner[j],inner[k],outer[k],outer[j]]})}
- camBowl={entries,walls,rows}
+ camBowl={entries,walls,rows,courtside:[17,623].flatMap(X=>Array.from({length:16},(_,i)=>119+i*14).filter(y=>y<=329&&Math.abs(y-224)>=42).map(y=>makeCamFan([X,y,0],(y*3+X)%210,0,'fan')))};camBowlKey=home+':'+away+':'+crowdTheme
 }
 function cameraVisibleSegment(j){return j>=0&&j<8}
 function camBenchPerson(x,y,t,i,type){
  const p=cameraProject(x,y);if(p.depth<120||p.x<-45||p.x>685||p.y>385||p.y<60)return
- const s=clamp(p.s*.88,.38,1.7),face=y<224?camSign:-camSign,kit=teamUniform(t)
+ const s=clamp(p.s*.88,.38,1.7),face=Math.sign((224-y)*camCos)||1,kit=teamUniform(t)
  c.save();c.translate(p.x,p.y);c.scale(s*face,s)
  if(type==='bench'){
   const r=benchRosters[t][i],look=playerLook({t,i,lineup:[r]})
@@ -199,11 +311,134 @@ function camBenchPerson(x,y,t,i,type){
  }
  c.restore()
 }
+// The wide camera uses a depth-tested WebGL2 bowl. Each spectator is an
+// instanced solid model with a seated and a standing pose; every seat stays
+// populated while the camera swivels. The 2D canvas renderer is the fallback.
+let bowlGpu=null,bowlGpuFailed=false
+function gpuRgb(hex){const n=parseInt(hex.slice(1,7),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+const bowlVertexShared=`
+uniform vec4 view; // camera X, Y, distance, target height
+uniform vec4 angle; // cosine, sine, tilt, vertical cosine
+vec4 projectWorld(vec3 p){
+ vec3 d=p-vec3(view.xy,view.w);
+ float v=dot(d.xy,angle.xy),u=dot(d.xy,vec2(-angle.y,angle.x));
+ float z=view.z+v*angle.w-d.z*angle.z;
+ return vec4(u*1.78125,-.1277778*z+(v*angle.z+d.z*angle.w)*2.7777778,z-220.0,z);
+}
+`
+function createBowlGpu(){
+ const stage=document.createElement('canvas');stage.width=640;stage.height=360
+ const gl=stage.getContext('webgl2',{alpha:false,antialias:false,depth:true,preserveDrawingBuffer:true})
+ if(!gl||!gl.createShader)return null
+ const fragment='#version 300 es\nprecision mediump float; in vec3 paint; out vec4 outColor; void main(){outColor=vec4(paint,1.);}'
+ function program(source){
+  function shader(type,code){const shader=gl.createShader(type);gl.shaderSource(shader,code);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));return shader}
+  const p=gl.createProgram(),vs=shader(gl.VERTEX_SHADER,'#version 300 es\nprecision highp float;\n'+bowlVertexShared+source),fs=shader(gl.FRAGMENT_SHADER,fragment)
+  gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);gl.deleteShader(vs);gl.deleteShader(fs)
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p
+ }
+ const stands=program(`layout(location=0) in vec3 pos;layout(location=1) in vec3 color;out vec3 paint;void main(){gl_Position=projectWorld(pos);paint=color;}`)
+ const people=program(`
+ layout(location=0) in vec4 cube; // unit cube and face lighting
+ layout(location=1) in vec4 origin; // seat XYZ, facing cosine
+ layout(location=2) in vec4 poseInfo; // facing sine, around-bowl angle, row, seed
+ layout(location=3) in vec3 seatedCenter;
+ layout(location=4) in vec3 seatedSize;
+ layout(location=5) in vec3 stoodCenter;
+ layout(location=6) in vec3 stoodSize;
+ layout(location=7) in vec4 pigment; // RGB and part type (chair/student/band flag encoded separately)
+ uniform vec4 action; // time, boost, wild, event time
+ uniform vec4 waveInfo; // event X, wave 1, wave 2, preview
+ out vec3 paint;
+ void main(){
+  float t=action.x,seed=poseInfo.w,localTime=t*(action.y>t?6.:2.5)+seed*.27;
+  float d1=abs(poseInfo.y-waveInfo.y),d2=abs(poseInfo.y-waveInfo.z);
+  bool wave=(waveInfo.y>=0.&&min(d1,6.283185-d1)<.28)||(waveInfo.z>=0.&&min(d2,6.283185-d2)<.28);
+  float surge=t-action.w-abs(origin.x-waveInfo.x)/270.-poseInfo.z*.055;
+  float group=mod(pigment.w,10.);
+  bool student=group==1.,band=group==2.,chair=pigment.w>=10.&&pigment.w<20.;
+  bool excited=!band&&!chair&&(student||wave||(action.w>=0.&&surge>=0.&&surge<5.2&&mod(seed,5.)!=0.)||(action.y>t&&sin(localTime)>.65));
+  bool raised=excited&&(wave||(action.w>=0.&&surge>=0.&&surge<5.2)||student&&sin(localTime)>.35);
+  float standing=excited?1.:0.;
+  if(pigment.w>=20.)standing=raised?1.:0.;
+  vec3 offset=mix(seatedCenter,stoodCenter,standing)+cube.xyz*mix(seatedSize,stoodSize,standing);
+  if(pigment.w>=20.&&excited&&!raised)offset.z+=2.33;
+  if(excited&&(wave||action.z>t))offset.z+=max(0.,sin(localTime*1.9))*2.7;
+  vec3 world=origin.xyz+vec3(poseInfo.x*offset.x+origin.w*offset.y,-origin.w*offset.x+poseInfo.x*offset.y,offset.z);
+  gl_Position=projectWorld(world);paint=pigment.rgb*cube.w;
+ }`)
+ const sa=gl.createVertexArray(),sb=gl.createBuffer(),pa=gl.createVertexArray(),unit=gl.createBuffer(),ib=gl.createBuffer()
+ gl.bindVertexArray(sa);gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12)
+ const cube=[]
+ function face(a,b,c,d,light){for(const p of [a,b,c,a,c,d])cube.push(...p,light)}
+ const A=[-.5,-.5,-.5],B=[.5,-.5,-.5],C=[.5,.5,-.5],D=[-.5,.5,-.5],E=[-.5,-.5,.5],F=[.5,-.5,.5],G=[.5,.5,.5],H=[-.5,.5,.5]
+ face(A,B,F,E,.86);face(D,C,G,H,.93);face(A,D,H,E,.73);face(B,C,G,F,.81);face(E,F,G,H,1);face(A,B,C,D,.68)
+ gl.bindVertexArray(pa);gl.bindBuffer(gl.ARRAY_BUFFER,unit);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cube),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+ gl.bindBuffer(gl.ARRAY_BUFFER,ib)
+ let off=0;for(const [loc,n] of [[1,4],[2,4],[3,3],[4,3],[5,3],[6,3],[7,4]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,96,off*4);gl.vertexAttribDivisor(loc,1);off+=n}
+ gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+ const uniforms=p=>Object.fromEntries(['view','angle','action','waveInfo'].map(k=>[k,gl.getUniformLocation(p,k)]))
+ return {stage,gl,stands,people,sa,sb,pa,ib,su:uniforms(stands),pu:uniforms(people),source:null,triCount:0,instanceCount:0}
+}
+function prepareGpuBowl(g,bowl){
+ const {gl,sb,ib}=g,tri=[],a=teams[home],seatCount=bowl.entries.reduce((n,e)=>n+e.fans.length,0)+bowl.courtside.length,instances=new Float32Array(seatCount*16*24);let cursor=0
+ function quad(points,color){const rgb=gpuRgb(color);for(const i of [0,1,2,0,2,3])tri.push(...points[i],...rgb)}
+ function rail(a,b,color){const dx=b[0]-a[0],dy=b[1]-a[1],den=Math.hypot(dx,dy)||1,x=dy/den*.45,y=-dx/den*.45;quad([[a[0]+x,a[1]+y,a[2]+.15],[b[0]+x,b[1]+y,b[2]+.15],[b[0]-x,b[1]-y,b[2]+.15],[a[0]-x,a[1]-y,a[2]+.15]],color)}
+ for(const w of bowl.walls)quad(w.face,'#303945')
+ for(const e of bowl.entries){
+  quad(e.riser,e.concourse?a[3]:e.row%2?'#333d4b':'#28323e')
+  quad(e.face,e.concourse?'#66717d':e.row%2?'#535e6c':'#485361')
+  if(e.concourse){rail(e.face[0],e.face[1],a[2]);rail(e.face[3],e.face[2],'#111821')}
+  else for(const aisle of e.aisles){quad(aisle,'#62666b');rail(aisle[0],aisle[1],'#989a9b');rail(aisle[3],aisle[2],'#394450')}
+ }
+ function fan(f){
+  const {p,fx,fy,colors}=f,band=f.group==='band',student=f.group==='student',group=student?1:band?2:0,origin=[...p,fx,fy,f.angle,f.row,f.i]
+  function part(center,size,up,sizeUp,color,flag=0){instances.set([...origin,...center,...size,...up,...sizeUp,...gpuRgb(color[2]),group+flag],cursor);cursor+=24}
+  const fixed=(p,s,col)=>part(p,s,p,s,col,10)
+  fixed([0,-2.4,4],[6.1,.8,6.3],colors.chair)
+  fixed([0,-.15,2.7],[6.1,4.7,.7],colors.chair)
+  part([0,.1,6.25],[4.8,2.65,4.85],[0,.1,8.58],[4.8,2.65,4.85],colors.shirt)
+  part([0,0,10.46],[3.45,2.5,3.25],[0,0,12.79],[3.45,2.5,3.25],colors.skin)
+  part([0,0,11.8],[3.6,2.65,.9],[0,0,14.13],[3.6,2.65,.9],band?colors.shirt:colors.hair)
+  for(const d of [-1,1]){
+   const x=d*1.35,arm=d*2.8
+   part([x,.55,3.45],[1.95,3.2,1.35],[x,0,3.45],[1.8,1.4,6],colors.pants)
+   part([x,1.85,1.85],[1.5,1.35,2.8],[x,0,1.85],[1.5,1.35,2.8],colors.pants)
+   part([x,2.1,.45],[2.0,2.0,.9],[x,.6,.45],[2.0,2.0,.9],colors.shoes)
+   part([arm,.4,6.2],[1.4,1.5,3.8],[arm,.4,11.5],[1.4,1.5,4.1],colors.skin,20)
+  }
+  if(band){fixed([.4,2,7],[3.8,1.3,1.4],colors.brass);fixed([2.2,2.3,7],[1.1,2.1,1.9],colors.brass);fixed([0,0,12.7],[.7,.7,1.5],colors.trim)}
+ }
+ for(const e of bowl.entries)for(const f of e.fans)fan(f)
+ for(const f of bowl.courtside)fan(f)
+ gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(tri),gl.STATIC_DRAW)
+ gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,instances.subarray(0,cursor),gl.STATIC_DRAW)
+ g.triCount=tri.length/6;g.instanceCount=cursor/24;g.source=bowl
+}
+function drawGpuBowl(){
+ if(bowlGpuFailed)return false
+ try{
+  if(!bowlGpu){bowlGpu=createBowlGpu();if(!bowlGpu){bowlGpuFailed=true;return false}}
+  const g=bowlGpu,{gl}=g
+  if(gl.isContextLost())return false
+  if(g.source!==camBowl)prepareGpuBowl(g,camBowl)
+  gl.viewport(0,0,640,360);gl.clearColor(20/255,27/255,38/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  const setView=u=>{gl.uniform4f(u.view,camX,camY,camD,camTargetZ);gl.uniform4f(u.angle,camCos,camSin,camTilt,camCo)}
+  gl.useProgram(g.stands);setView(g.su);gl.bindVertexArray(g.sa);gl.drawArrays(gl.TRIANGLES,0,g.triCount)
+  gl.useProgram(g.people);setView(g.pu);const waves=crowdWaves()
+  gl.uniform4f(g.pu.action,time,crowdBoostUntil,crowdWildUntil,crowdEvent?.at??-1)
+  gl.uniform4f(g.pu.waveInfo,crowdEvent?.x??320,waves[0]??-1,waves[1]??-1,0)
+  gl.bindVertexArray(g.pa);gl.drawArraysInstanced(gl.TRIANGLES,0,36,g.instanceCount);gl.bindVertexArray(null)
+  c.drawImage(g.stage,0,0,640,360);return true
+ }catch(err){console.warn('3D crowd GPU unavailable; using canvas geometry',err);bowlGpuFailed=true;return false}
+}
+
 function camArena(){
  const a=teams[home],far=camSign,base=far===1?640:0,v=currentVenue()
  box(0,0,640,360,'#141b26')
- if(!camBowl)buildCamBowl()
- if(!camFanAtlas||camAtlasTheme!==home+':'+away+':'+crowdTheme)buildCamFanAtlas()
+ if(!camBowl||camBowlKey!==home+':'+away+':'+crowdTheme)buildCamBowl()
+ const gpu=drawGpuBowl()
+ if(!gpu){
  // Bowl exterior, tiers, continuous steps and integrated stair aisles.
  for(const w of camBowl.walls)if(cameraVisibleSegment(w.j))camPolygon(w.face,'#303945','#202833')
  const entries=camBowl.entries.filter(e=>e.face.some(p=>cameraDepth(...p)>110)).sort((a,b)=>cameraDepth(...b.mid)-cameraDepth(...a.mid))
@@ -220,16 +455,14 @@ function camArena(){
     if(i%2===0&&e.row%3===0){const p=aisle[0],q=aisle[3],a=[p[0],p[1],p[2]+11],b=[q[0],q[1],q[2]+20]
      camLine(a,b,'#929aa4',.45);if(e.row%3===0)camLine(p,a,'#9ca9b5',.45)}
    }
-   for(const f of e.fans)camFan(f,waves)
+   drawFanRow(e.fans,waves)
   }
  }
- // A dark concourse wall and ribbon board hug the entire court.
- const X=base+far*11
- camPolygon([[X,80,0],[X,368,0],[X,368,15],[X,80,15]],a[3])
- camLine([X,80,15],[X,368,15],a[2],2)
- for(const y of [128,320]){
-  const p=cameraProject(X,y,18),name=teams[home][1].slice(0,16)
-  if(p.depth>130&&p.y>82&&p.y<275){const w=Math.min(106,name.length*5+12);box(p.x-w/2,p.y-9,w,12,'#171d27');txt(name,p.x,p.y-7,1,white)}
+ }
+ // Low, continuous baseline boards stand outside both endlines.
+ for(const X of [11,629]){
+  camPolygon([[X,80,0],[X,368,0],[X,368,12],[X,80,12]],a[3])
+  camLine([X,80,12],[X,368,12],a[2],1.5)
  }
  camFloor()
  // Courtside benches have proper seats, player legs, coaches, coolers,
@@ -248,25 +481,49 @@ function camArena(){
  for(let i=0;i<4;i++)camBenchPerson(291+i*18,87,0,i,'coach')
  for(let t=0;t<2;t++)for(let i=0;i<4;i++)camBenchPerson((t?480:65)+i*20,351,t,i,'cheer')
  // Baseline floor seats behind the stanchion, with clear inbound lanes.
- for(const X of [17,623])for(let y=119;y<=329;y+=14){if(Math.abs(y-224)<42)continue;camFan({p:[X,y,0],i:(y*3+X)%210,row:0,side:0,group:'fan'},waves)}
+ if(!gpu)drawFanRow(camBowl.courtside,crowdWaves())
+}
+function camRimParts(t){
+ const h=rim(t),age=time-netSwish[t],swing=age>=0&&age<.65?Math.sin(age*26)*3*(1-age/.65):0,stretch=age>=0&&age<.35?Math.sin(age/.35*Math.PI)*5:0
+ const rings=[]
+ for(let row=0;row<5;row++){
+  const v=row/4,r=10-4.7*v
+  rings.push(Array.from({length:12},(_,i)=>{const a=(i+(row%2)*.5)*Math.PI/6;return cameraProject(h.x+Math.cos(a)*r+swing*v,224+Math.sin(a)*r,60-(18+stretch)*v)}))
+ }
+ return rings
+}
+function camNet(t,frontOnly=false){
+ const rings=camRimParts(t),center=cameraProject(rim(t).x,224,60),s=center.s
+ if(center.depth<110)return
+ for(let row=0;row<4;row++)for(let i=0;i<12;i++){
+  const a=rings[row][i]
+  for(const j of [i,(i+(row%2?1:11))%12]){
+   const b=rings[row+1][j],front=(a.depth+b.depth)/2<cameraDepth(rim(t).x,224,60-(row+.5)*4.5)
+   if(frontOnly&&!front)continue
+   line(a.x,a.y,b.x,b.y,front?'#f6f3e7':'#aab5c2',Math.max(.65,s*(front?1:.72)))
+  }
+ }
+ const ring=[]
+ for(let i=0;i<=48;i++){const a=i*Math.PI/24;ring.push(cameraProject(rim(t).x+10*Math.cos(a),224+10*Math.sin(a),60))}
+ for(let i=1;i<ring.length;i++){
+  if(frontOnly&&(ring[i-1].depth+ring[i].depth)/2>=center.depth)continue
+  line(ring[i-1].x,ring[i-1].y,ring[i].x,ring[i].y,'#923d18',Math.max(1.3,3*s))
+  line(ring[i-1].x,ring[i-1].y-.35*s,ring[i].x,ring[i].y-.35*s,'#fa8236',Math.max(.9,1.8*s))
+ }
 }
 function camHoop(t){
  const h=rim(t),d=dir(t),base=h.x+d*51
- const ground=cameraProject(base,224),rimP=cameraProject(h.x,224,60),board=cameraProject(h.x+d*12,224,83)
+ const ground=cameraProject(base,224),rimP=cameraProject(h.x,224,60),board=cameraProject(h.x+d*13,224,83)
  if(ground.depth<110||rimP.depth<110||rimP.y>430)return
- // Actual baseline support, vertical backboard, and level rim. Near basket
- // is translucent only if it would obstruct the playable court.
- c.save();if(cameraMode==='courtside'&&ground.depth<250)c.globalAlpha=.6
+ c.save()
+ if((cameraMode==='courtside'||cameraMode==='behindLow')&&ground.depth<250)c.globalAlpha=.62
  camPolygon([[base-11,208,0],[base+11,208,0],[base+11,240,0],[base-11,240,0]],'#26344a','#101625')
  camLine([base,224,2],[base,224,66],'#101927',Math.max(4,11*ground.s))
  camLine([base,224,62],[h.x+d*13,224,83],'#7c899c',Math.max(3,5*board.s))
- camPolygon([[h.x+d*13,198,63],[h.x+d*13,250,63],[h.x+d*13,250,98],[h.x+d*13,198,98]],'#e1e5ea','#141c2a')
- camPolygon([[h.x+d*12,213,70],[h.x+d*12,235,70],[h.x+d*12,235,86],[h.x+d*12,213,86]],'#cbdce3','#4b5968')
- const s=rimP.s,age=time-netSwish[t],swing=age>=0&&age<.65?Math.sin(age*26)*3*(1-age/.65):0,stretch=age>=0&&age<.35?Math.sin(age/.35*Math.PI)*5:0
- drawPixelNet(rimP.x,rimP.y+2*s,s,swing,stretch)
- const ring=[]
- for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;ring.push(cameraProject(h.x+10*Math.cos(a),224+10*Math.sin(a),60))}
- for(let i=1;i<ring.length;i++)line(ring[i-1].x,ring[i-1].y,ring[i].x,ring[i].y,'#e96225',Math.max(1,2*s))
+ camPolygon([[h.x+d*13,198,63],[h.x+d*13,250,63],[h.x+d*13,250,98],[h.x+d*13,198,98]],'#dce7eb','#141c2a')
+ camPolygon([[h.x+d*12,213,68],[h.x+d*12,235,68],[h.x+d*12,235,85],[h.x+d*12,213,85]],'#c5d9e3','#718694')
+ camLine([h.x+d*14,224,60],[h.x+d*9,224,60],'#d35b21',Math.max(2,3*rimP.s))
+ camNet(t)
  c.restore()
 }
 function camSprite(p){
@@ -276,16 +533,15 @@ function camSprite(p){
  // The exact live sprite renderer, including dribbles, jersey number,
  // crossover, jumps and falls. Billboard stays vertical at every depth.
  c.save();c.translate(pos.x,pos.y);c.scale(s,s);c.translate(-p.x,-p.y)
- if(p===owner&&(hold!==null||p.jump>0||flight?.p===p))p.face=Math.sign(dir(p.t)*(-camSin))||face
- else if(Math.abs(p.vy)>13)p.face=Math.sign(p.vy)*camSign
- else if(p===owner)p.face=Math.sign(dir(p.t)*(-camSin))||face
- else p.face=Math.sign((owner?.y??224)-p.y)*camSign||face
+ const vx=p===owner&&(hold!==null||p.jump>0||flight?.p===p)?dir(p.t)*80:Math.hypot(p.vx,p.vy)>12?p.vx:p===owner?dir(p.t)*50:(owner?.x??320)-p.x
+ const vy=p===owner&&(hold!==null||p.jump>0||flight?.p===p)?0:Math.hypot(p.vx,p.vy)>12?p.vy:p===owner?0:(owner?.y??224)-p.y
+ p.face=Math.sign(-vx*camSin+vy*camCos)||face
  try{sprite(p)}finally{p.face=face;c.restore()}
  // Soft floor reflection gives the timber depth without obscuring markings.
  if(p===focus&&!tip){const parts=playerName(p).split(' '),name=parts[/^(JR\.?|SR\.?|II|III|IV)$/i.test(parts.at(-1))?parts.length-2:parts.length-1].toUpperCase().replace(/[^A-Z0-9'-]/g,'').slice(0,12)
   if(pos.y<333){box(pos.x-(name.length*6+5)/2,pos.y+9,name.length*6+5,10,'#101725cc');txt(name,pos.x,pos.y+11,1,white)}
  }
- if(!tip&&owner&&!owner.t&&!flight&&!free&&ready()){
+ if(!window.gameReplay?.isActive()&&!tip&&owner&&!owner.t&&!flight&&!free&&ready()){
   const index=receivers.indexOf(p);if(index>=0){c.save();c.globalAlpha=throwIn?.9:.2+.6*(1-clamp(age/2,0,1));box(pos.x-6,pos.y+5,12,12,ink);txt(index+1,pos.x,pos.y+7,1,white);c.restore()}
  }
 }
@@ -336,8 +592,9 @@ function camTip(){
  const hit=t>=.37&&t<=.71,label=t<0?'TIP OFF  /  SPACE OR TAP':t>=.83?(tip.winner?'CPU TIP':'YOUR TIP'):tip.user!==null?'JUMP!':hit?'JUMP NOW!':'WAIT FOR GREEN'
  box(234,55,172,21,ink);txt(label,320,62,1,hit?mint:white)
 }
-function drawPerspectiveGame(){
- if(state==='play')followCamera()
+function drawPerspectiveGame(replay=false){
+ heldBall=null
+ if(state==='play'&&!replay)followCamera()
  camArena()
  camHoop(camSign===1?0:1)
  camHoop(camSign===1?1:0)
@@ -349,19 +606,15 @@ function drawPerspectiveGame(){
  if(flight){
   if(flight.perfect&&!flight.block&&!flight.bounce&&flight.u<1.22)for(let j=14;j>=1;j--){const pt=cameraFlightPoint(flight,Math.max(0,flight.u-j*.026)),p=cameraProject(...pt),r=Math.max(1,(15-j)*.55*p.s);oval(p.x,p.y,r+3,r+2,'#2aff6070');oval(p.x,p.y,r+1,r+1,'#77ff5ca8');box(p.x-r*.5,p.y-r*.5,r,r,j%3?'#baff7a':'#f6ffb1')}
   const pt=cameraFlightPoint(flight,flight.u),p=cameraProject(...pt);camBall(...pt)
-  if(flight.shot&&!flight.bounce&&flight.u>=.97&&pt[2]<=64&&pt[2]>=43){
-   const h=flight.q,pts=[]
-   for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;pts.push(cameraProject(h.x+10*Math.cos(a),h.y+10*Math.sin(a),60))}
-   for(let i=1;i<pts.length;i++)if((pts[i].depth+pts[i-1].depth)/2<p.depth)line(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y,'#ff863a',Math.max(1,2*p.s))
-  }
-  if(flight.shot&&!flight.bounce&&flight.u>=1&&pt[2]<60&&pt[2]>40){const r=cameraProject(flight.q.x,flight.q.y,60);for(let i=-8;i<=8;i+=4)line(r.x+i*r.s,r.y+3*r.s,r.x+i*.5*r.s,r.y+17*r.s,'#f5f3eb',1)}
+  if(flight.shot&&!flight.bounce&&flight.u>=.94&&pt[2]<=64&&pt[2]>=37)camNet(flight.p.t,true)
  }
  if(rimBurst&&time-rimBurst.at<.95){const e=rimBurst,p=cameraProject(e.x,e.y+60,60),u=clamp((time-e.at)/.95,0,1),r=(e.poster?83:e.perfect?76:46)*u*p.s
   for(let k=0;k<28;k++){let a=k*Math.PI*2/28,d=r*(.75+k%4*.09),s=Math.max(1,Math.round((1-u)*4));box(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d*.66,s,s,(e.perfect?['#62ff37','#caff78',white,'#39df5a']:[mint,gold,white,orange])[k%4])}
   if(e.perfect&&u<.5){c.save();c.globalAlpha=1-u/.5;oval(p.x,p.y,8*p.s+r,5*p.s+r*.6,'#6dff32',Math.max(1,3*p.s));c.restore()}
  }
- if(tip)camTip();else camMeter()
+ if(!replay){if(tip)camTip();else camMeter()}
  if(injuryLeft>0&&injuryPending){const p=injuryPending;for(const offset of [-14,14]){const pos=cameraProject(p.x,p.y+offset);c.save();c.translate(pos.x,pos.y);c.scale(pos.s,pos.s);sidelinePerson(0,0,teams[p.t?away:home],0,'coach');c.restore()}txt('TRAINERS ON COURT',320,92,1,gold)}
+ if(!replay&&cameraMode==='director'&&camTargetZ>12&&(timeoutLeft||injuryLeft)){box(16,307,167,26,'#111923e8');box(16,307,3,26,teams[home][2]);txt('DIRECTOR CAM',100,313,1,gold);txt('HOME CROWD',100,323,1,white)}
  if(camBlend>0){c.save();c.globalAlpha=camBlend*.43;box(0,80,640,280,'#101720');c.restore()}
 }
 function cameraClick(x,y){
