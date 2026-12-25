@@ -1,98 +1,73 @@
-// Arcade Hoops accounts use Supabase Auth; publishable key is safe for browsers.
+// Arcade Hoops account UI
 const accountClient=window.supabase.createClient('https://baheuzpiesrncxxfejhg.supabase.co','sb_publishable_0axOszXJ-UphJmYSZrCbGw_Fklw-A1C')
-const accountStatus=$('accountStatus')
-const guestKey='arcadehoops.guest'
-function getGuest(){try{return localStorage.getItem(guestKey)||''}catch{return ''}}
-function setGuest(name){try{if(name)localStorage.setItem(guestKey,name);else localStorage.removeItem(guestKey);return true}catch{return false}}
-function accountMessage(message){accountStatus.textContent=message}
-function accountBusy(busy){for(const id of ['accountSignIn','accountSignUp','accountForgot','accountSignOut','profileSave','accountSetPassword'])$(id).disabled=busy}
-function validUsername(value){return /^[A-Za-z0-9_]{3,20}$/.test(value)}
+let creatingAccount=false, accountBusyFlag=false
+function accountMessage(s){$('accountStatus').textContent=s}
+function validUsername(s){return /^[A-Za-z0-9_]{3,20}$/.test(s)}
+function renderAccountForm(){
+ const email=creatingAccount&&$('accountEmailOpt').checked
+ $('accountEmailOption').hidden=!creatingAccount
+ $('accountEmailField').hidden=!email
+ $('accountSignIn').hidden=creatingAccount
+ $('accountCreateMode').hidden=creatingAccount
+ $('accountSignUp').hidden=!creatingAccount
+ $('accountSignInMode').hidden=!creatingAccount
+ $('accountForgot').hidden=creatingAccount
+ $('accountResetField').hidden=true
+ $('accountPassword').autocomplete=creatingAccount?'new-password':'current-password'
+}
 async function refreshAccount(){
- const guest=getGuest()
- if(guest){$('accountSignedOut').hidden=true;$('accountSignedIn').hidden=false;$('accountWelcome').textContent='LOCAL GUEST: '+guest;$('profileUsername').value=guest;return}
- const {data,error}=await accountClient.auth.getUser()
- const user=error?null:data.user
- $('accountSignedOut').hidden=!!user;$('accountSignedIn').hidden=!user
+ const {data}=await accountClient.auth.getSession()
+ const user=data.session?.user
+ $('accountSignedOut').hidden=!!user
+ $('accountSignedIn').hidden=!user
  if(!user)return
- $('accountWelcome').textContent='SIGNED IN: '+user.email
- const result=await accountClient.from('player_profiles').select('username').eq('id',user.id).maybeSingle()
- if(result.error){accountMessage('Could not load profile. Please try again.');return}
- $('profileUsername').value=result.data?.username||user.user_metadata?.requested_username||''
- if(!result.data&&validUsername($('profileUsername').value))await saveAccountProfile(user)
+ const {data:p,error}=await accountClient.from('player_profiles').select('username').eq('id',user.id).maybeSingle()
+ if(error){accountMessage('Could not load your profile.');return}
+ let name=p?.username||user.user_metadata?.requested_username||''
+ if(!p&&validUsername(name)){
+  const saved=await accountClient.from('player_profiles').insert({id:user.id,username:name})
+  if(saved.error)accountMessage('Choose another username and save it.')
+ }
+ $('accountWelcome').textContent='SIGNED IN: '+name
+ $('profileUsername').value=name
 }
-$('accountGuest').onclick=async()=>{
- const username=$('accountUsername').value.trim();if(!validUsername(username)){accountMessage('Enter a username of 3–20 letters, numbers, or underscores.');return}
- if(!setGuest(username)){accountMessage('Device storage is unavailable.');return}accountMessage('Local guest profile saved.');await refreshAccount()
-}
-async function saveAccountProfile(user){
- const username=$('profileUsername').value.trim()
- if(!validUsername(username)){accountMessage('Username must be 3–20 letters, numbers, or underscores.');return}
- const {error}=await accountClient.from('player_profiles').upsert({id:user.id,username})
- accountMessage(error?(error.code==='23505'?'Username is taken. Choose another.':'Could not save username. Try again.'):'Username saved.')
-}
-$('accountOpen').onclick=()=>{accountMessage('');showPage('accountPage');refreshAccount()}
-$('accountBack').onclick=()=>showPage('front')
-$('accountSignIn').onclick=async()=>{
- accountBusy(true);accountMessage('Signing in…')
- try{const {error}=await accountClient.auth.signInWithPassword({email:$('accountEmail').value.trim(),password:$('accountPassword').value})
- if(error){accountMessage(error.message);return} $('accountPassword').value='';accountMessage('Signed in.');await refreshAccount()
- }catch{accountMessage('Could not connect. Check your connection and try again.')}finally{accountBusy(false)}
-}
-$('accountSignUp').onclick=async()=>{
+async function passwordAccount(action){
+ if(accountBusyFlag)return
  const username=$('accountUsername').value.trim(),password=$('accountPassword').value
- if(!validUsername(username)){accountMessage('Username must be 3–20 letters, numbers, or underscores.');return}
- if(password.length<8){accountMessage('Use at least 8 characters for your password.');return}
- accountBusy(true);accountMessage('Creating account…')
- try{const {data,error}=await accountClient.auth.signUp({email:$('accountEmail').value.trim(),password,options:{data:{requested_username:username},emailRedirectTo:(location.hostname==='ah27.pages.dev'?'https://arcadehoops27.pages.dev':location.origin)+'/'}})
- if(error){accountMessage(error.message);return}
- $('accountPassword').value=''
- if(data.session){accountMessage('Account created.');await refreshAccount()}else accountMessage('Check your email to confirm your account, then return here to sign in.')
- }catch{accountMessage('Could not connect. Check your connection and try again.')}finally{accountBusy(false)}
+ if(!validUsername(username)){accountMessage('Use 3–20 letters, numbers, or underscores.');return}
+ if(password.length<8||password.length>128){accountMessage('Use a password of 8–128 characters.');return}
+ accountBusyFlag=true;accountMessage(action==='login'?'Signing in…':'Creating account…')
+ try{
+  if(action==='signup'&&$('accountEmailOpt').checked){
+   const email=$('accountEmail').value.trim()
+   if(!email||!$('accountEmail').checkValidity()){accountMessage('Enter a valid email.');return}
+   const redirect=location.hostname==='ah27.pages.dev'?'https://arcadehoops27.pages.dev/':location.origin+'/'
+   const {data,error}=await accountClient.auth.signUp({email,password,options:{data:{requested_username:username},emailRedirectTo:redirect}})
+   if(error){accountMessage(error.message);return}
+   if(!data.session){accountMessage('Check your email to confirm, then sign in with your username.');return}
+  }else{
+   const res=await fetch('https://baheuzpiesrncxxfejhg.supabase.co/functions/v1/arcade-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':'sb_publishable_0axOszXJ-UphJmYSZrCbGw_Fklw-A1C'},body:JSON.stringify({action,username,password})})
+   const body=await res.json()
+   if(!res.ok){accountMessage(body.error||'Account request failed.');return}
+   const {error}=await accountClient.auth.setSession({access_token:body.access_token,refresh_token:body.refresh_token})
+   if(error){accountMessage('Could not start session. Try signing in.');return}
+  }
+  $('accountPassword').value='';accountMessage('Signed in.');await refreshAccount()
+ }catch{accountMessage('Could not connect. Try again.')}finally{accountBusyFlag=false}
 }
-$('accountForgot').onclick=async()=>{
- const email=$('accountEmail').value.trim();if(!email){accountMessage('Enter your email first.');return}
- accountBusy(true)
- try{const {error}=await accountClient.auth.resetPasswordForEmail(email,{redirectTo:(location.hostname==='ah27.pages.dev'?'https://arcadehoops27.pages.dev':location.origin)+'/'})
- accountMessage(error?error.message:'If an account exists for that email, check your inbox for a reset link.')
- }catch{accountMessage('Could not connect. Try again.')}finally{accountBusy(false)}
-}
-$('profileSave').onclick=async()=>{if(getGuest()){const name=$('profileUsername').value.trim();if(!validUsername(name)){accountMessage('Invalid username.');return}if(setGuest(name)){await refreshAccount();accountMessage('Guest profile saved.')}else accountMessage('Could not save locally.');return}accountBusy(true);try{const {data}=await accountClient.auth.getUser();if(data.user)await saveAccountProfile(data.user)}catch{accountMessage('Could not save username.')}finally{accountBusy(false)}}
-$('accountSignOut').onclick=async()=>{if(getGuest()){setGuest('');$('accountSignedIn').hidden=true;$('accountSignedOut').hidden=false;accountMessage('Guest profile closed.');return}accountBusy(true);try{const {error}=await accountClient.auth.signOut();if(error){accountMessage(error.message);return}accountMessage('Signed out.');await refreshAccount()}catch{accountMessage('Could not sign out.')}finally{accountBusy(false)}}
-$('accountSetPassword').onclick=async()=>{
- const password=$('accountNewPassword').value
- if(password.length<8){accountMessage('Use at least 8 characters.');return}
- accountBusy(true)
- try{const {error}=await accountClient.auth.updateUser({password});if(error){accountMessage(error.message);return}$('accountNewPassword').value='';$('accountRecovery').hidden=true;accountMessage('Password updated.')}catch{accountMessage('Could not update password.')}finally{accountBusy(false)}
-}
-accountClient.auth.onAuthStateChange((event)=>{
- if(event==='PASSWORD_RECOVERY'){
-  $('accountRecovery').hidden=false;$('accountSignedOut').hidden=true
-  showPage('accountPage');accountMessage('Choose a new password.')
- }
-})
+$('accountOpen').onclick=()=>{accountMessage('');showPage('accountPage');refreshAccount().catch(()=>accountMessage('Could not load account.'))}
+$('accountBack').onclick=()=>showPage('front')
+$('accountCreateMode').onclick=()=>{creatingAccount=true;$('accountEmailOpt').checked=false;accountMessage('');renderAccountForm()}
+$('accountSignInMode').onclick=()=>{creatingAccount=false;accountMessage('');renderAccountForm()}
+$('accountEmailOpt').onchange=renderAccountForm
+$('accountSignIn').onclick=()=>passwordAccount('login')
+$('accountSignUp').onclick=()=>passwordAccount('signup')
+$('accountForgot').onclick=()=>{$('accountResetField').hidden=false;accountMessage('Enter the email linked to your account. Email-free accounts cannot be recovered by email.')}
+$('accountSendReset').onclick=async()=>{const email=$('accountResetEmail').value.trim();if(!email||!$('accountResetEmail').checkValidity()){accountMessage('Enter a valid email.');return}try{const redirect=location.hostname==='ah27.pages.dev'?'https://arcadehoops27.pages.dev/':location.origin+'/';const {error}=await accountClient.auth.resetPasswordForEmail(email,{redirectTo:redirect});accountMessage(error?error.message:'If an account exists, check your inbox.')}catch{accountMessage('Could not send reset link.')}}
+$('profileSave').onclick=async()=>{const username=$('profileUsername').value.trim();if(!validUsername(username)){accountMessage('Invalid username.');return}const {data}=await accountClient.auth.getUser();if(!data.user)return;const {error}=await accountClient.from('player_profiles').upsert({id:data.user.id,username});accountMessage(error?'Username unavailable or could not be saved.':'Username saved.');if(!error)await refreshAccount()}
+$('accountSignOut').onclick=async()=>{const {error}=await accountClient.auth.signOut();accountMessage(error?'Could not sign out.':'Signed out.');await refreshAccount()}
+$('accountSetPassword').onclick=async()=>{const password=$('accountNewPassword').value;if(password.length<8){accountMessage('Use at least 8 characters.');return}const {error}=await accountClient.auth.updateUser({password});accountMessage(error?error.message:'Password updated.');if(!error){$('accountNewPassword').value='';$('accountRecovery').hidden=true;await refreshAccount()}}
+accountClient.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY'){$('accountRecovery').hidden=false;$('accountSignedOut').hidden=true;$('accountSignedIn').hidden=true;showPage('accountPage');accountMessage('Choose a new password.')}})
+renderAccountForm()
 
- // Account form modes
- let creatingAccount=false
- function renderAccountForm(){
-  const emailEnabled=!creatingAccount||$('accountEmailOpt').checked
-  $('accountEmailField').hidden=!emailEnabled
-  $('accountPasswordField').hidden=!emailEnabled
-  $('accountUsernameField').hidden=!creatingAccount
-  $('accountEmailOption').hidden=!creatingAccount
-  $('accountEmailOption').style.display=creatingAccount?'block':'none'
-  $('accountSignIn').hidden=creatingAccount
-  $('accountCreateMode').hidden=creatingAccount
-  $('accountSignUp').hidden=!creatingAccount
-  $('accountGuest').hidden=true
-  $('accountForgot').hidden=creatingAccount
-  $('accountSignInMode').hidden=!creatingAccount
-  $('guestNote').hidden=!creatingAccount||emailEnabled
-  $('accountSignUp').textContent=emailEnabled?'CREATE ACCOUNT':'CREATE LOCAL PROFILE'
-  $('accountPassword').autocomplete=creatingAccount?'new-password':'current-password'
- }
- $('accountCreateMode').onclick=()=>{creatingAccount=true;$('accountEmailOpt').checked=false;accountMessage('');renderAccountForm()}
- $('accountSignInMode').onclick=()=>{creatingAccount=false;accountMessage('');renderAccountForm()}
- $('accountEmailOpt').onchange=renderAccountForm
- const emailSignup=$('accountSignUp').onclick
- $('accountSignUp').onclick=()=>creatingAccount&&!$('accountEmailOpt').checked?$('accountGuest').click():emailSignup()
- renderAccountForm()
+accountClient.auth.onAuthStateChange(event=>{if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(()=>refreshAccount().catch(()=>{}),0)})
