@@ -1,0 +1,416 @@
+teams.push(...schools)
+schools.forEach((a,i)=>styles.push({...styles[i%30],base:a[3],trim:a[2]===a[3]?white:a[2]}))
+const band=new Audio(), shared=[92,134,137,166], tabs=[$('nba'),$('college')], choices=[[0,1],[101,231]]
+let bandTeam=-1,crowd,league=1,bandRotation={}
+let setupArenaKey='',menuSide='',uniformTeam=-1,uniformDefault=0,uniformPart='jersey',uniformPreviewIndex=0,uniformPreviewRoster=[],uniformFace=1
+let bandScene='',bandScenePlay=false,scoreCues=0,bandActive=false
+let favoriteTeam=-1,favoriteDefault=false
+try{const f=JSON.parse(localStorage.getItem('rbbl.favoriteTeam')||'null');if(f&&Number.isInteger(f.team)&&f.team>=0&&f.team<teams.length){favoriteTeam=f.team;favoriteDefault=!!f.default}}catch{}
+function saveFavorite(){try{localStorage.setItem('rbbl.favoriteTeam',JSON.stringify({team:favoriteTeam,default:favoriteDefault}))}catch{}}
+function themeColor(id){const a=teams[id]||teams[0],primary=a[3];return /^#[0-9a-f]{6}$/i.test(primary)?primary:'#ffd168'}
+function applyTeamTheme(id){
+ const color=themeColor(id),n=parseInt(color.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255
+ // WCAG-style contrast choice for team colors.
+ const l=[r,g,b].map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),light=.2126*l[0]+.7152*l[1]+.0722*l[2]
+ $('lobby').style.setProperty('--team-accent',color);$('lobby').style.setProperty('--team-text',light>.179?'#111111':'#ffffff')
+ $('lobby').style.setProperty('--away-accent',themeColor(away))
+}
+const favoriteSelect=$('favoriteTeam')
+for(const [label,start,end] of [['NBA',0,30],['COLLEGE',30,teams.length]]){
+ const group=document.createElement('optgroup');group.label=label
+ for(let i=start;i<end;i++){const option=document.createElement('option');option.value=String(i);option.textContent=teams[i][0]+' '+teams[i][1];group.append(option)}
+ favoriteSelect.append(group)
+}
+favoriteSelect.value=String(favoriteTeam>=0?favoriteTeam:101)
+$('favoriteDefault').checked=favoriteDefault
+favoriteSelect.onchange=()=>{favoriteTeam=Number(favoriteSelect.value);saveFavorite();applyTeamTheme(favoriteTeam);if(favoriteDefault)setFavoriteDefault()}
+$('favoriteDefault').onchange=()=>{favoriteTeam=Number(favoriteSelect.value);favoriteDefault=$('favoriteDefault').checked;saveFavorite();if(favoriteDefault)setFavoriteDefault();else applyTeamTheme(home)}
+function setFavoriteDefault(){
+ const l=favoriteTeam>=30?1:0;league=l
+ if(choices[l][1]===favoriteTeam)choices[l][1]=choices[l][0]===favoriteTeam?(l?30:0):choices[l][0]
+ if(choices[l][1]===favoriteTeam)choices[l][1]=l?31:1
+ choices[l][0]=favoriteTeam
+ switchLeague(l)
+}
+const ballStyles=['CLASSIC','VERTICAL','CROSS','V PANELS','DIAMOND']
+const ballColors=['CLASSIC ORANGE','DEEP ORANGE','AMBER','DARK LEATHER','COPPER','BROWN','RUST','GOLDEN','WALNUT','TAN']
+for(const id of ['ballSetting','ballLobby']){
+ const el=$(id)
+ for(let i=0;i<50;i++){const opt=document.createElement('option');opt.value=String(i);opt.textContent=ballColors[Math.floor(i/5)]+' / '+ballStyles[i%5];el.append(opt)}
+ el.value=String(ballPattern)
+ el.onchange=()=>{ballPattern=Number(el.value);try{localStorage.setItem('rbbl.ballPattern',String(ballPattern))}catch{};for(const other of ['ballSetting','ballLobby'])$(other).value=String(ballPattern)}
+}
+function restoreMatchup(){
+ try{
+  const saved=JSON.parse(localStorage.getItem('rbbl.matchups')||'null')
+  if(!saved)return
+  for(let l=0;l<2;l++){
+   const pair=saved.choices?.[l]
+   if(Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(i=>Number.isInteger(i)&&i>=0&&i<teams.length&&(i>=30)===(l===1)))choices[l]=pair.slice()
+  }
+  if(saved.league===0||saved.league===1)league=saved.league
+ }catch{}
+}
+function saveMatchup(){
+ try{localStorage.setItem('rbbl.matchups',JSON.stringify({league,choices}))}catch{}
+}
+function nextBandTrack(i){
+ const team=teams[i],own=team[6]||[],rot=bandRotation[i]??={turn:0,school:0,neutral:(i-30+shared.length)%shared.length}
+ const turn=rot.turn++
+ // The Maryland arrangement is the home signature; its fight song remains in rotation.
+ if(team[4]==='MD'){
+  if(turn%4===0||turn%4===2)return 92
+  if(turn%4===1)return 61
+  const other=shared.filter(n=>n!==92)
+  return other[rot.neutral++%other.length]
+ }
+ // Schools with a fight song favor their own repertoire, mixing in a neutral tune every fourth cue.
+ if(own.length&&turn%4!==3)return own[rot.school++%own.length]
+ return shared[rot.neutral++%shared.length]
+}
+function playBand(i){
+ if(i<30)return
+ // Never replace a performance already underway in the same match.
+ if((state==='play'||state==='pause'||state==='end')&&bandActive&&bandTeam===i&&!band.ended)return
+ bandTeam=i;band.src='band/'+nextBandTrack(i)+'.mp3'
+ band.volume=.42;band.muted=muted;bandActive=true
+ const src=band.src
+ band.play().catch(()=>{if(band.src===src&&band.paused)bandActive=false})
+}
+function resetBandGame(){
+ bandScene='';bandScenePlay=false;scoreCues=0;bandActive=false;bandTeam=-1;delete bandRotation[home]
+}
+function syncBand(){
+ if(state==='pause')return
+ let scene=''
+ if(state==='play'&&league){
+  if(halftimeLeft>0)scene='halftime'
+  else if(timeoutLeft>0)scene='timeout'
+  else if(introLeft>0||tip&&tip.time<0)scene='pregame'
+  else if(!tip&&!flight&&!free&&!looseBall&&!pendingFoul){
+   if(runningMade&&(lock>0||dead||throwIn))scene='score'
+   else if(dead||throwIn)scene='dead'
+  }
+ }
+ if(scene===bandScene)return
+ bandScene=scene
+ // Only begin new songs on eligible occasions. A song that has already
+ // started keeps playing through every possession and stoppage to its end.
+ bandScenePlay=!!scene&&(scene!=='score'||(++scoreCues%2===1))
+ if(bandScenePlay&&!bandActive)playBand(home)
+}
+band.onended=()=>{
+ bandActive=false
+ if((state==='play'||state==='pause')&&bandScenePlay&&league)playBand(home)
+ else $('listen').textContent='▶ BAND'
+}
+function fans(){
+ if(crowd)return
+ crowd=new Audio()
+ crowd.src='crowd.mp3';crowd.loop=true;crowd.volume=.85
+}
+function crowdMix(){
+ if(!crowd)return
+ crowd.muted=muted
+ if(state==='play')crowd.play().catch(()=>{})
+ else crowd.pause()
+}
+function mix(){
+ band.muted=muted
+ crowdMix()
+ if(state==='menu'){band.pause();bandActive=false;$('listen').textContent='▶ BAND'}
+}
+function imgURL(i){return i<30?'logos/'+ids[i]+'.svg':'schools/'+teams[i][5]+'.png'}
+function drawMatchPreview(t){
+ const team=t?away:home,a=teams[team],key=t?'away':'home',kit=teamUniform(t),lineup=buildLineup(t)
+ const card=$(key+'Card'),canvas=$(key+'Preview'),preset=$(key+'Preset')
+ card.style.setProperty('--team',a[3]);card.style.setProperty('--teamlight',a[2])
+ $(key+'Watermark').src=imgURL(team)
+ $(key+'Starter').textContent='#'+lineup[0][0].number+'  '+lineup[0][0].name.toUpperCase()
+ preset.querySelector('i').style.background=kit.jersey;preset.querySelector('span').textContent=kit.name
+ renderUniformPlayer(canvas,t,0,lineup,t?-1:1)
+}
+function cycleMatchKit(t){
+ const team=t?away:home,kit=teamUniform(t),saved=uniformSelections[team]??={}
+ saved.slot=(kit.slot+1)%4;saveUniforms();drawMatchPreview(t)
+ if(menuSide==='uniformPanel'&&uniformTeam===team)uniformEditor()
+}
+function refreshSetupArena(){
+ const key=home+':'+crowdTheme
+ if(key===setupArenaKey)return
+ setupArenaKey=key
+ renderSetupArena($('setupArena'));$('venueName').textContent=currentVenue()[0].toUpperCase()
+ const mark=marks[home]
+ if(mark&&!mark.complete&&typeof mark.addEventListener==='function'){
+  const expected=home;mark.addEventListener('load',()=>{if(home===expected&&state==='menu'&&!$('exhibition').hidden){setupArenaKey='';refreshSetupArena()}},{once:true})
+ }
+}
+function menuRefresh(){
+ tabs.forEach((t,i)=>t.setAttribute('aria-pressed',i===league))
+ $('listen').hidden=!league
+ ;[home,away].forEach((id,i)=>{
+ let b=$(i?'visitor':'host'),a=teams[id]
+ b.style.borderBottomColor=a[2];b.querySelector('strong').textContent=a[0];b.querySelector('small').textContent=a[1]
+ b.querySelector('img').src=imgURL(id)
+ if(!marks[id]){marks[id]=new Image();marks[id].src=imgURL(id)}
+ drawMatchPreview(i)
+ })
+ choices[league]=[home,away];saveMatchup();applyTeamTheme(home);if(!$('exhibition').hidden)refreshSetupArena()
+ $('notice').textContent=league?(teams[home][6].length?'HOME BAND  /  '+teams[home][6].length+' TRACK'+(teams[home][6].length===1?'':'S'):'SHARED PEP BAND'):'30 TEAMS   /   PRO BASKETBALL'
+}
+function switchLeague(i){
+ if(menuSide)closeMenuSide()
+ band.pause();bandActive=false;$('listen').textContent='▶ BAND';league=i;[home,away]=choices[i];$('rules').value=i?'ncaa':'nba';menuRefresh()
+}
+function selectTeam(i){
+ if(picking){if(i===home)home=away;away=i}else{if(i===away)away=home;home=i}
+ band.pause();bandActive=false;$('listen').textContent='▶ BAND';menuRefresh();closeMenuSide()
+}
+function results(){
+ let q=$('query').value.trim().toUpperCase(),list=$('list');list.replaceChildren()
+ teams.forEach((a,i)=>{
+ if((i>=30)!==!!league||![a[0]+' '+a[1],a[4],a[4]==='UNM'?'UNIVERSITY OF NEW MEXICO':a[4]==='MD'?'UNIVERSITY OF MARYLAND':''].join(' ').includes(q)||$('musicOnly').checked&&league&&!a[6].length)return
+ let el=document.createElement('button');el.innerHTML='<img loading="lazy" alt=""><span></span><b></b>'
+ el.firstChild.src=imgURL(i);el.children[1].textContent=a[0]+' '+a[1];el.lastChild.textContent=a[6]?.length?'♫':''
+ if(i===(picking?away:home))el.setAttribute('aria-current','true');el.onclick=()=>selectTeam(i);list.append(el)
+ })
+ if(!list.childElementCount)list.textContent='No teams found. Try a different search.'
+ list.scrollTop=0
+}
+function choose(i){
+ picking=i;$('query').value='';$('musicOnly').checked=false;$('filter').hidden=!league
+ $('chooseTitle').textContent=(i?'AWAY':'HOME')+'  /  '+(league?'D1 COLLEGE':'NBA')
+ openMenuSide('picker');results();$('query').focus()
+}
+$('close').onclick=()=>closeMenuSide()
+$('query').oninput=results;$('musicOnly').onchange=results
+$('host').onclick=()=>choose(0);$('visitor').onclick=()=>choose(1)
+$('homePreset').onclick=()=>cycleMatchKit(0);$('awayPreset').onclick=()=>cycleMatchKit(1)
+$('homeRoster').onclick=()=>openRoster(0);$('awayRoster').onclick=()=>openRoster(1)
+$('rosterDone').onclick=closeMenuSide
+$('listen').onclick=()=>{
+ if(!band.paused){band.pause();bandActive=false;$('listen').textContent='▶ BAND';return}
+ muted=false;$('waves').style.display='';playBand(home);$('listen').textContent='Ⅱ BAND'
+}
+tabs.forEach((b,i)=>b.onclick=()=>switchLeague(i))
+$('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=$('rules').value;wake();start()}
+$('how').onclick=()=>{closeMenuSide();instructions()}
+restoreMatchup();if(favoriteDefault&&favoriteTeam>=0)setFavoriteDefault();else switchLeague(league)
+let page='intro'
+function showPage(next){
+ closeMenuSide();page=next
+ band.pause();bandActive=false;$('listen').textContent='▶ BAND'
+ $('lobby').classList.toggle('intro',page==='intro');$('lobby').classList.toggle('setup-screen',page==='exhibition')
+ for(let name of ['front','exhibition','options','meterOptions','accountPage'])$(name).hidden=name!==page
+ if(page==='exhibition'){drawMatchPreview(0);drawMatchPreview(1);refreshSetupArena()}
+ if(page==='meterOptions')refreshMeter()
+ if(page==='options'){
+ applyTeamTheme(favoriteTeam>=0?favoriteTeam:home)
+ $('auto').innerHTML='AUTO SWITCH <span>'+(autoSwitch?'ON':'OFF')+'</span>'
+ $('audioBtn').innerHTML='SOUND <span>'+(muted?'OFF':'ON')+'</span>'
+ $('crowdTheme').textContent='CROWD: '+({team:'TEAM COLORS',whiteout:'WHITEOUT',blackout:'BLACKOUT'})[crowdTheme]
+ }
+}
+function navigateMenu(d){
+ const items=Array.from($(page).querySelectorAll('button:enabled'))
+ let i=items.indexOf(document.activeElement)
+ items[i<0?0:(i+d+items.length)%items.length].focus()
+}
+function activateMenu(){
+ const el=document.activeElement
+ if($(page).contains(el)&&el.tagName==='BUTTON')el.click()
+ else $(page).querySelector('button:enabled').click()
+}
+function reveal(){if(page==='intro'&&state==='menu')showPage('front')}
+addEventListener('pointermove',reveal)
+addEventListener('pointerdown',reveal)
+$('lobby').addEventListener('click',reveal)
+$('quick').onclick=()=>{wake();showPage('exhibition')}
+$('exhibit').onclick=()=>showPage('exhibition')
+$('settings').onclick=()=>showPage('options')
+$('auto').onclick=()=>{changeSwitch();showPage('options')}
+$('audioBtn').onclick=()=>{$('sound').click();showPage('options')}
+$('crowdTheme').onclick=()=>{const themes=['team','whiteout','blackout'];crowdTheme=themes[(themes.indexOf(crowdTheme)+1)%themes.length];try{localStorage.setItem('rbbl.crowdTheme',crowdTheme)}catch{};showPage('options')}
+$('keysBtn').onclick=()=>{closeMenuSide();instructions()}
+$('return').onclick=$('backMenu').onclick=()=>showPage('front')
+$('download').onclick=()=>location.assign('download.html')
+
+$('meterSettings').onclick=()=>showPage('meterOptions')
+$('meterDirection').onclick=()=>{meterDirection=meterDirection==='vertical'?'horizontal':'vertical';saveMeter();refreshMeter()}
+$('meterReset').onclick=()=>{meterColors=meterDefaults.slice();saveMeter();refreshMeter()}
+$('meterBack').onclick=()=>showPage('options')
+for(let i=0;i<4;i++)$('meterColor'+i).oninput=e=>{let v=e.target.value.trim();if(!/^#[0-9a-f]{6}$/i.test(v))return;meterColors[i]=v;e.target.style.borderLeftColor=v;saveMeter();refreshMeterSwatch()}
+
+$('meterSpeed').onclick=()=>{meterSpeed=(meterSpeed+1)%3;saveMeter();refreshMeter()}
+
+
+
+// Exhibition side workspace. The team cards and Tip Off stay reachable.
+function openMenuSide(name){
+ menuSide=name
+ if(name!=='picker')picking=-1
+ if(name!=='uniformPanel')uniformTeam=-1
+ $('menuSide').hidden=false
+ $('picker').hidden=name!=='picker'
+ $('uniformPanel').hidden=name!=='uniformPanel';$('rosterPanel').hidden=name!=='rosterPanel'
+ $('lobby').classList.add('side-open');$('lobby').classList.toggle('uniform-open',name==='uniformPanel')
+ if(typeof matchMedia==='function'&&matchMedia('(orientation:portrait), (max-width:750px)').matches)$('menuSide').scrollIntoView({block:'start',behavior:'smooth'})
+}
+function closeMenuSide(){
+ menuSide='';picking=-1;uniformTeam=-1
+ $('menuSide').hidden=true;$('picker').hidden=true;$('uniformPanel').hidden=true;$('rosterPanel').hidden=true
+ $('lobby').classList.remove('side-open','uniform-open')
+}
+function openRoster(t){
+ const team=t?away:home,lineup=buildLineup(t),root=$('rosterRows')
+ $('rosterLogo').src=imgURL(team);$('rosterTitle').textContent=teams[team][0]+' LINEUP'
+ root.replaceChildren()
+ function heading(label){const el=document.createElement('h3');el.className='roster-heading';el.textContent=label;root.append(el)}
+ function row(r,position,slot=-1){
+  const el=document.createElement('div');el.className='roster-row'
+  for(const value of [position,'#'+(r.number||'–')]){const cell=document.createElement('span');cell.textContent=value;el.append(cell)}
+  if(slot>=0){
+   const select=document.createElement('select');select.className='lineup-select';select.setAttribute('aria-label','Starting '+position)
+   ;(realRosters[team]||[]).forEach((raw,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=raw[0]+' · #'+raw[1];select.append(option)})
+   select.value=String(r.idx)
+   select.onchange=()=>{
+    const next=Number(select.value),ids=lineup.map(pair=>pair[0].idx),previous=ids.indexOf(next)
+    if(previous>=0&&previous!==slot)ids[previous]=ids[slot]
+    ids[slot]=next
+    if(new Set(ids).size!==5)return
+    lineupSelections[team]=ids;saveLineups();drawMatchPreview(t);openRoster(t)
+   }
+   el.append(select)
+  }else{const cell=document.createElement('span');cell.textContent=r.name;el.append(cell)}
+  const height=document.createElement('span');height.textContent=Math.floor((r.height||78)/12)+"'"+((r.height||78)%12)+'"';el.append(height);root.append(el)
+ }
+ heading('STARTING FIVE');lineup.forEach((pair,i)=>row(pair[0],positions[i],i))
+ const reset=document.createElement('button');reset.textContent='RESET STARTERS';reset.className='lineup-reset';reset.onclick=()=>{delete lineupSelections[team];saveLineups();drawMatchPreview(t);openRoster(t)};root.append(reset)
+ heading('BENCH');lineup.forEach((pair,i)=>row(pair[1],positions[i]))
+ extraRoster[t].forEach(r=>row(r,r.position||'–'))
+ openMenuSide('rosterPanel')
+}
+function navigateSide(direction){
+ const target=$(menuSide),items=Array.from(target.querySelectorAll('button:enabled,input:not([disabled]),select:not([disabled])'))
+ if(!items.length)return
+ const n=items.indexOf(document.activeElement)
+ items[n<0?0:(n+direction+items.length)%items.length].focus()
+}
+function activateSide(){
+ const el=document.activeElement
+ if($(menuSide).contains(el)&&el.tagName==='BUTTON')el.click()
+ else $(menuSide).querySelector('button:enabled')?.focus()
+}
+const uniformLabels={jersey:'JERSEY',shorts:'SHORTS',shoes:'SHOES + SOCKS'}
+function uniformDraft(){
+ const saved=uniformSelections[uniformTeam]??={}
+ const active=uniformFor(uniformTeam,uniformDefault)
+ saved.slot=active.slot;saved.edits??={};saved.edits[active.slot]??={}
+ return saved.edits[active.slot]
+}
+function updateUniformParts(){
+ if(uniformTeam<0)return
+ const u=uniformFor(uniformTeam,uniformDefault)
+ for(const field of uniformFields){
+  const el=$('uniformPart'+field[0].toUpperCase()+field.slice(1))
+  el.setAttribute('aria-pressed',String(field===uniformPart))
+  el.querySelector('i').style.background=u[field]
+  el.querySelector('code').textContent=u[field].toUpperCase()
+ }
+ const hex=u[uniformPart],n=parseInt(hex.slice(1),16),rgb=[n>>16&255,n>>8&255,n&255]
+ $('uniformEditLabel').textContent=uniformLabels[uniformPart]+' COLOR'
+ $('uniformHex').value=hex.toUpperCase()
+ $('uniformSample').style.background=hex
+ ;['R','G','B'].forEach((ch,i)=>{$('uniform'+ch).value=String(rgb[i]);$('uniform'+ch+'Val').textContent=String(rgb[i])})
+ $('uniformName').textContent=u.name
+ drawUniformPreview(u);drawMatchPreview(uniformDefault)
+}
+function drawUniformPreview(u){
+ if(!uniformPreviewRoster.length)return
+ const pair=uniformPreviewRoster[uniformPreviewIndex],r=pair[0],height=r.height||78
+ const feet=Math.floor(height/12),inches=Math.round(height%12)
+ $('uniformPlayerName').textContent=r.name
+ $('uniformPlayerInfo').textContent='#'+(r.number??'—')+'  ·  '+positions[uniformPreviewIndex]+'  ·  '+feet+"'"+inches+'"'
+ renderUniformPlayer($('uniformPreview'),uniformDefault,uniformPreviewIndex,uniformPreviewRoster,uniformFace)
+}
+function setUniformColor(hex){
+ if(uniformTeam<0||!/^#[0-9a-f]{6}$/i.test(hex))return
+ uniformDraft()[uniformPart]=hex.toLowerCase();saveUniforms();updateUniformParts()
+}
+function uniformPalette(){
+ const a=teams[uniformTeam],kit=styles[uniformTeam]
+ const all=[kit.base,kit.trim,a[2],a[3],...Array.from({length:4},(_,i)=>uniformPreset(uniformTeam,i).jersey),'#fffdf5','#171b23','#b4b7c0','#999999','#ffcc00','#e03a3e']
+ const list=[...new Set(all.map(c=>c.toLowerCase()))].slice(0,12),root=$('uniformSwatches')
+ if(!root.replaceChildren)return
+ root.replaceChildren()
+ root.style.setProperty('--swatch-count',String(list.length))
+ for(const col of list){
+  const b=document.createElement('button');b.style.background=col;b.title=col.toUpperCase();b.setAttribute('aria-label','Set '+col.toUpperCase());b.onclick=()=>setUniformColor(col);root.append(b)
+ }
+}
+function refreshKitSlots(){
+ const select=$('kitSaveSlot'),previous=Number(select.value)||0,sets=uniformSelections[uniformTeam]?.custom||[]
+ select.replaceChildren()
+ for(let i=0;i<5;i++){const o=document.createElement('option');o.value=String(i);o.textContent='SLOT '+(i+1)+(sets[i]?' • SAVED':' • EMPTY');select.append(o)}
+ select.value=String(previous);$('kitLoad').disabled=!sets[previous]
+}
+$('kitSaveSlot').onchange=()=>refreshKitSlots()
+$('kitSave').onclick=()=>{
+ const item=uniformFor(uniformTeam,uniformDefault),saved=uniformSelections[uniformTeam]??={}
+ saved.custom??=[];saved.custom[Number($('kitSaveSlot').value)]={slot:item.slot,jersey:item.jersey,shorts:item.shorts,shoes:item.shoes}
+ saveUniforms();refreshKitSlots();$('kitSaveStatus').textContent='UNIFORM SAVED'
+}
+$('kitLoad').onclick=()=>{
+ const saved=uniformSelections[uniformTeam]??={},item=saved.custom?.[Number($('kitSaveSlot').value)]
+ if(!item)return
+ saved.slot=item.slot;saved.edits??={};saved.edits[item.slot]={jersey:item.jersey,shorts:item.shorts,shoes:item.shoes}
+ saveUniforms();uniformEditor();$('kitSaveStatus').textContent='UNIFORM LOADED'
+}
+function uniformEditor(){
+ if(uniformTeam<0)return
+ const u=uniformFor(uniformTeam,uniformDefault)
+ $('uniformTitle').textContent=teams[uniformTeam][0]+' UNIFORMS'
+ $('uniformTeamLogo').src=imgURL(uniformTeam)
+ const accent=styles[uniformTeam].base;$('lobby').style.setProperty('--kit-accent',accent);$('lobby').style.setProperty('--kit-ink',arenaInk(accent))
+ const presets=$('uniformPresets')
+ if(presets.replaceChildren){
+  presets.replaceChildren()
+  for(let i=0;i<4;i++){
+   const base=uniformPreset(uniformTeam,i),b=document.createElement('button'),swatch=document.createElement('i')
+   swatch.style.background=base.jersey;b.append(swatch,base.name)
+   b.setAttribute('aria-pressed',String(i===u.slot))
+   b.onclick=()=>{const saved=uniformSelections[uniformTeam]??={};saved.slot=i;saveUniforms();uniformEditor()}
+   presets.append(b)
+  }
+ }
+ uniformPalette();updateUniformParts();refreshKitSlots()
+}
+function openUniform(t){
+ uniformDefault=t?1:0;uniformTeam=t?away:home
+ $('kitSaveStatus').textContent='';uniformPart='jersey';uniformPreviewIndex=0;uniformFace=t?-1:1;uniformPreviewRoster=buildLineup(uniformDefault)
+ openMenuSide('uniformPanel');uniformEditor()
+}
+$('homeUniform').onclick=()=>openUniform(0);$('awayUniform').onclick=()=>openUniform(1)
+$('uniformDone').onclick=closeMenuSide
+$('turnPlayer').onclick=()=>{uniformFace*=-1;updateUniformParts()}
+$('uniformPrev').onclick=()=>{uniformPreviewIndex=(uniformPreviewIndex+4)%5;updateUniformParts()}
+$('uniformNext').onclick=()=>{uniformPreviewIndex=(uniformPreviewIndex+1)%5;updateUniformParts()}
+for(const field of uniformFields)$('uniformPart'+field[0].toUpperCase()+field.slice(1)).onclick=()=>{uniformPart=field;updateUniformParts()}
+$('uniformHex').oninput=e=>{
+ let value=e.target.value.trim()
+ if(/^[0-9a-f]{6}$/i.test(value))value='#'+value
+ if(/^#[0-9a-f]{6}$/i.test(value))setUniformColor(value)
+}
+for(const ch of ['R','G','B'])$('uniform'+ch).oninput=()=>{
+ const color='#'+['R','G','B'].map(k=>Number($('uniform'+k).value).toString(16).padStart(2,'0')).join('')
+ setUniformColor(color)
+}
+$('uniformReset').onclick=()=>{
+ if(uniformTeam<0)return
+ const u=uniformFor(uniformTeam,uniformDefault),saved=uniformSelections[uniformTeam]??={}
+ if(saved.edits)delete saved.edits[u.slot]
+ saveUniforms();uniformEditor()
+}
+
+$('cameraSetting').onclick=$('cameraLobby').onclick=$('cameraToggle').onclick=cycleCamera
+refreshCameraLabels()
