@@ -159,6 +159,7 @@ function menuRefresh(){
  $('notice').textContent=league?(teams[home][6].length?'HOME BAND  /  '+teams[home][6].length+' TRACK'+(teams[home][6].length===1?'':'S'):'SHARED PEP BAND'):'30 TEAMS   /   PRO BASKETBALL'
 }
 function switchLeague(i){
+ if(i===1 && !window.arcadeCommunity?.canAccessFull()) i=0
  if(menuSide)closeMenuSide()
  band.pause();bandActive=false;$('listen').textContent='▶ BAND';league=i;[home,away]=choices[i];$('rules').value=i?'ncaa':'nba';menuRefresh()
 }

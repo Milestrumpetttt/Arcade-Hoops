@@ -48,10 +48,13 @@ function selectedTest(){
 function refreshLauncher(){
  const launcher=el('communityLauncher'),settings=el('communityGameSettings')
  const gameState=typeof state==='string'?state:'menu'
- launcher.hidden=isOpen() || (!staff()&&gameState!=='menu')
+ launcher.hidden=isOpen() || !staff()
  launcher.textContent=staff()?'STAFF PANEL · '+roleLabel(role):'FEEDBACK · ALPHA 0.5'
  settings.hidden=isOpen()||gameState!=='pause'
  if(el('settingsStaff'))el('settingsStaff').hidden=!staff()
+ document.body.classList.toggle('limited-access',!staff())
+ if(!staff() && typeof league!=='undefined' && league!==0 && typeof switchLeague==='function')switchLeague(0)
+ if(!staff() && el('rules')) el('rules').value='nba' 
  const badge=el('accountRank')
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }
@@ -85,9 +88,9 @@ function close(){
  resumeState=false;refreshLauncher()
 }
 function tabs(){
- const items=[['settings','Settings'],['feedback','Feedback'],['changelog','Changelog']]
+ const items=staff()?[['settings','Settings'],['feedback','Feedback'],['changelog','Changelog']]:[['requestRank','Request rank']]
  if(staff())items.push(['inbox','Staff inbox'],['chat','Staff chat'],['testing','Test lab'])
- if(role==='owner')items.push(['roles','Ranks'])
+ if(role==='owner')items.push(['roles','Ranks'],['rankRequests','Rank requests'])
  nav.replaceChildren(...items.map(([key,label])=>{
   const b=button(label,()=>navigate(key));if(key===current)b.setAttribute('aria-current','page');return b
  }))
@@ -96,8 +99,8 @@ function tabs(){
 function navigate(tab){
  current=tab;openedThread=null;renderVersion++;status('')
  if(['inbox','chat','testing'].includes(tab)&&!staff())current='feedback'
- if(tab==='roles'&&role!=='owner')current='feedback'
- el('communityTitle').textContent=({settings:'Game settings',feedback:'Feedback',changelog:'Changelog',inbox:'Staff inbox',chat:'Staff chat',testing:'Test lab',roles:'Manage ranks'})[current]
+ if(['roles','rankRequests'].includes(tab)&&role!=='owner')current='feedback'
+ el('communityTitle').textContent=({settings:'Game settings',feedback:'Feedback',changelog:'Changelog',inbox:'Staff inbox',chat:'Staff chat',testing:'Test lab',roles:'Manage ranks',rankRequests:'Rank requests',requestRank:'Request rank'})[current]
  tabs()
  content.replaceChildren()
  if(current==='settings')renderSettings()
@@ -107,6 +110,8 @@ function navigate(tab){
  else if(current==='chat')renderChat()
  else if(current==='testing')renderTesting()
  else if(current==='roles')renderRoles()
+ else if(current==='rankRequests')renderRankRequests()
+ else if(current==='requestRank')renderRankRequest()
 }
 function renderSettings(){
  const c=card('Arcade Hoops · Alpha 0.5')
@@ -207,6 +212,16 @@ function renderChat(){
  c.append(row(button('Send message',()=>task(async()=>{if(!input.value.trim())throw new Error('Enter a message.');await api('chat_send',{body:input.value});input.value='';await refresh();status('Message sent.')}),'primary'),button('Refresh',()=>task(refresh))))
  content.append(c);refresh().catch(e=>status(e.message));const interval=setInterval(()=>{if(version!==renderVersion||!isOpen()){clearInterval(interval);return}refresh().catch(()=>{})},12000)
 }
+function renderRankRequest(){
+ const c=card('Request a rank'); c.append(note('Staff access is limited. Submit a request only if you would like to help with the game.'))
+ const rank=field(c,'Requested rank','select'); for(const value of ['tester','admin']) rank.append(Object.assign(create('option','',value.toUpperCase()),{value}))
+ const reason=field(c,'Why would you like this rank?','textarea',{minLength:20,maxLength:2000}),experience=field(c,'Relevant experience','textarea',{minLength:5,maxLength:1000}),availability=field(c,'Availability','input',{minLength:3,maxLength:300})
+ c.append(button('Submit request',()=>task(async()=>{await api('rank_request',{requested_role:rank.value,reason:reason.value,experience:experience.value,availability:availability.value});reason.value='';experience.value='';availability.value='';status('Request sent to the owner.')}),'primary'));content.append(c)
+}
+function renderRankRequests(){
+ const c=card('Rank requests'), list=create('div');c.append(list,button('Refresh',()=>task(load)));content.append(c)
+ async function load(){const data=await api('rank_requests');list.replaceChildren();if(!data.requests.length)list.append(note('No requests yet.'));for(const r of data.requests){const item=create('section','community-card');item.append(create('h4','',r.username+' · '+r.requested_role.toUpperCase()+' · '+r.status.toUpperCase()),note('Why: '+r.reason),note('Experience: '+r.experience),note('Availability: '+r.availability),note(date(r.created_at)));if(r.status==='pending')item.append(row(button('Approve',()=>task(async()=>{await api('rank_decide',{id:r.id,status:'approved'});await load();status('Rank approved.')}),'primary'),button('Decline',()=>task(async()=>{await api('rank_decide',{id:r.id,status:'declined'});await load();status('Request declined.')}))));list.append(item)}}load().catch(e=>status(e.message))
+}
 function renderRoles(){
  const c=card('Assign a rank')
  c.append(note('Only the owner can change ranks. Enter the account’s exact username. Player removes staff access.'))
@@ -262,12 +277,13 @@ function renderChangelog(){
  for(const [heading,items] of sections){c.append(create('h3','',heading));const list=create('ul');for(const item of items)list.append(create('li','',item));c.append(list)}
  c.append(button('Send feedback',()=>navigate('feedback'),'primary'));content.append(c)
 }
-window.arcadeCommunity={isOpen,record,periodLength:()=>Math.max(15,Math.min(600,Number(selectedTest().period)||180)),startScores:()=>[Math.max(0,Math.min(99,Number(selectedTest().homeScore)||0)),Math.max(0,Math.min(99,Number(selectedTest().awayScore)||0))],skipCeremonies:()=>!!selectedTest().skip}
+window.arcadeCommunity={isOpen,record,canAccessFull:staff,periodLength:()=>Math.max(15,Math.min(600,Number(selectedTest().period)||180)),startScores:()=>[Math.max(0,Math.min(99,Number(selectedTest().homeScore)||0)),Math.max(0,Math.min(99,Number(selectedTest().awayScore)||0))],skipCeremonies:()=>!!selectedTest().skip}
 el('communityLauncher').onclick=()=>open(staff()?'inbox':'feedback')
 el('communityGameSettings').onclick=()=>open('settings')
 el('settingsFeedback').onclick=()=>open('feedback')
 el('settingsChangelog').onclick=()=>open('changelog')
 el('settingsStaff').onclick=()=>open('inbox')
+el('requestRank').onclick=()=>open('requestRank')
 el('communityBack').onclick=close
 document.addEventListener('keydown',event=>{if(!isOpen())return;if(event.key==='Escape'){event.preventDefault();close()}event.stopPropagation()},true)
 document.addEventListener('keyup',event=>{if(isOpen())event.stopPropagation()},true)

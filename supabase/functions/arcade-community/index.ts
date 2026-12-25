@@ -113,6 +113,31 @@ Deno.serve(async (req: Request) => {
       must(await admin.from("arcade_staff_chat").insert({author_id:uid,author_name:name,author_role:role,body}));
       return reply(200,{ok:true});
     }
+    if (["rank_request", "rank_requests", "rank_decide"].includes(input.action)) {
+      if (!uid) return reply(401,{error:"Sign in to request a rank."});
+      if (input.action === "rank_request") {
+        const reason=bounded(input.reason,20,2000), experience=bounded(input.experience,5,1000), availability=bounded(input.availability,3,300);
+        if (!reason || !experience || !availability || !["tester","admin"].includes(input.requested_role)) return reply(400,{error:"Complete all fields."});
+        if (staff) return reply(403,{error:"Your account already has staff access."});
+        if (!(await rate("rank",3,15))) return reply(429,{error:"Too many requests. Try later."});
+        const result=await admin.from("arcade_rank_requests").insert({user_id:uid,username:name,requested_role:input.requested_role,reason,experience,availability});
+        if(result.error) return reply(400,{error:"You may already have a pending request."});
+        return reply(200,{ok:true});
+      }
+      if(role!=="owner") return reply(403,{error:"Owner access required."});
+      if(input.action==="rank_requests") return reply(200,{requests:must(await admin.from("arcade_rank_requests").select("id,user_id,username,requested_role,reason,experience,availability,status,created_at").order("created_at",{ascending:false}).limit(100))});
+      if(!uuid(input.id) || !["approved","declined"].includes(input.status)) return reply(400,{error:"Invalid request."});
+      const request=must(await admin.from("arcade_rank_requests").select("*").eq("id",input.id).eq("status","pending").maybeSingle());
+      if(!request) return reply(404,{error:"Pending request not found."});
+      if(input.status==="approved") {
+        const existing=must(await admin.from("arcade_staff_roles").select("role").eq("user_id",request.user_id).maybeSingle());
+        if(existing) return reply(409,{error:"This account already has a staff rank. Manage it in Ranks."});
+        must(await admin.from("arcade_staff_roles").insert({user_id:request.user_id,role:request.requested_role}));
+        must(await admin.from("arcade_role_audit").insert({actor_id:uid,target_id:request.user_id,role:request.requested_role}));
+      }
+      must(await admin.from("arcade_rank_requests").update({status:input.status}).eq("id",request.id).eq("status","pending"));
+      return reply(200,{ok:true});
+    }
     if (["roles","set_role"].includes(input.action)) {
       if(role!=="owner") return reply(403,{error:"Owner access required."});
       if(input.action==="roles") {

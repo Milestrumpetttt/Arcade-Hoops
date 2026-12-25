@@ -49,3 +49,5 @@ html:has(body.community-open),body.community-open{touch-action:pan-y!important}
 #communityPage,#communityPage *{touch-action:pan-y}
 #communityPage input,#communityPage textarea{user-select:text}
 #communityPage button{touch-action:manipulation}
+
+body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #settingsFeedback, body.limited-access #settingsChangelog, body.limited-access #college, body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
