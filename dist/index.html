@@ -805,6 +805,8 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
  <label for="accountUsername">USERNAME <small>(FOR NEW ACCOUNTS)</small></label><input id="accountUsername" type="text" autocomplete="nickname" minlength="3" maxlength="20">
  <button id="accountSignIn" type="button">SIGN IN</button>
  <button id="accountSignUp" type="button">CREATE ACCOUNT</button>
+ <button id="accountGuest" type="button">CONTINUE WITHOUT EMAIL</button>
+ <p>Guest profiles are saved on this device only. Use email for an account you can recover.</p>
  <button id="accountForgot" type="button">RESET PASSWORD</button>
 </div>
 <div id="accountRecovery" hidden><label for="accountNewPassword">NEW PASSWORD</label><input id="accountNewPassword" type="password" minlength="8" autocomplete="new-password"><button id="accountSetPassword">UPDATE PASSWORD</button></div>
