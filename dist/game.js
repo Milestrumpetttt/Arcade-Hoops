@@ -1060,15 +1060,16 @@ function drawTip(){
 }
 
 let halftimeLeft=0,halftimeDone=false,looseBall=null,gameClock=180,half=1,rules="nba"
+let matchPeriodLength=180,matchSkipCeremonies=false
 let runningMade=false
 function tickPeriod(dt){gameClock=Math.max(0,gameClock-dt)}
 function tickMade(dt){if(runningMade&&gameClock>60)gameClock=Math.max(60,gameClock-dt)}
 function finishPeriod(){
  const regulation=rules==='nba'?4:2
  if(half<regulation){
-  half++;gameClock=180;runningMade=false
+  half++;gameClock=matchPeriodLength;runningMade=false
   if(rules==='nba'||half===2){fouls=[0,0];lateTeamFouls=[0,0]}
-  if(half===(rules==='nba'?3:2)&&home>=30){halftimeLeft=300;halftimeDone=true}
+  if(!matchSkipCeremonies&&half===(rules==='nba'?3:2)&&home>=30){halftimeLeft=300;halftimeDone=true}
   stopBall(1-owner.t,'INBOUND',owner.t?42:598,224)
  }else if(score[0]===score[1]){
   half++;gameClock=60;runningMade=false
@@ -1113,7 +1114,7 @@ let lastAssist=null,extraRoster=[[],[]],lineupSelections={}
 try{const raw=JSON.parse(localStorage.getItem('rbbl.lineups')||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))lineupSelections=raw}catch{}
 function saveLineups(){try{localStorage.setItem('rbbl.lineups',JSON.stringify(lineupSelections))}catch{}}
 function buildLineup(t){
- const team=t?away:home,pro=team<30,available=(realRosters[team]||[]).map((a,idx)=>({name:a[0],number:a[1],position:a[2],height:a[3],exp:a[4],age:a[5],weight:a[6],visual:a[7],idx,pts:0,reb:0,ast:0,stl:0,pf:0}))
+ const team=t?away:home,pro=team<30,available=(realRosters[team]||[]).map((raw,idx)=>{const a=window.arcadeCommunity?.record(team,raw,idx)||raw;return {name:a[0],number:a[1],position:a[2],height:a[3],exp:a[4],age:a[5],weight:a[6],visual:a[7],idx,pts:0,reb:0,ast:0,stl:0,pf:0}})
  const slots=[['G',74],['G',77],['F',79],['F',81],['C',84]]
  const listed=pro?namedStarters.nba[teams[team][4]]:namedStarters.college[teams[team][0]]
  const norm=n=>String(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'')
@@ -1175,10 +1176,10 @@ function refreshCoach(){
 function start(){
  if(typeof resetCamera==='function')resetCamera()
  if(typeof closeMenuSide==='function')closeMenuSide()
- userDefense=-1;frontcourt=false;gather=null;controlSwap=null;entryAssist=null;shotChallenger=null;injuryPending=null;injuryLeft=0;crowdWildUntil=0;crowdBoostUntil=0;crowdEvent=null;rimBurst=null;netSwish=[-100,-100];lastMade=null;introLeft=4.6;halftimeLeft=0;halftimeDone=false;looseBall=null;pendingFoul=null;chargeTouch=0;gameClock=180;half=1;runningMade=false;timeoutLeft=0;timeoutQueued=false;timeouts=rules==='nba'?7:3
+ userDefense=-1;frontcourt=false;gather=null;controlSwap=null;entryAssist=null;shotChallenger=null;injuryPending=null;injuryLeft=0;crowdWildUntil=0;crowdBoostUntil=0;crowdEvent=null;rimBurst=null;netSwish=[-100,-100];lastMade=null;introLeft=4.6;halftimeLeft=0;halftimeDone=false;looseBall=null;pendingFoul=null;chargeTouch=0;matchPeriodLength=window.arcadeCommunity?.periodLength()||180;matchSkipCeremonies=!!window.arcadeCommunity?.skipCeremonies();gameClock=matchPeriodLength;if(matchSkipCeremonies)introLeft=0;half=1;runningMade=false;timeoutLeft=0;timeoutQueued=false;timeouts=rules==='nba'?7:3
  fans()
  sequence='';band.pause();band.removeAttribute('src');band.load();resetBandGame()
- throwIn=free=null;contact=0;fouls=[0,0];lateTeamFouls=[0,0];dead=owner=combo=pick=null;turns=[0,0];lastPressure=[false,false];mode('play');score=[0,0];elapsed=lock=ttl=cool=0;stats=[[0,0],[0,0]]
+ throwIn=free=null;contact=0;fouls=[0,0];lateTeamFouls=[0,0];dead=owner=combo=pick=null;turns=[0,0];lastPressure=[false,false];mode('play');score=window.arcadeCommunity?.startScores()||[0,0];elapsed=lock=ttl=cool=0;stats=[[0,0],[0,0]]
  lastAssist=null;attackPlan=null;transitionUntil=0;autoSwitchAt=-100;shotFeedback=null;touchSprint=false
  const lineups=[buildLineup(0),buildLineup(1)]
  benchRosters=lineups.map((team,t)=>[...team.map(pair=>pair[1]),...extraRoster[t]].slice(0,8));court()
@@ -2463,7 +2464,7 @@ let last=performance.now()
 function frame(now){
  if(typeof syncBand!=='function'){requestAnimationFrame(frame);return}
  try{
- pollPad()
+ if(!window.arcadeCommunity?.isOpen())pollPad()
  let dt=clamp((now-last)/1000,0,.25);last=now;time+=dt
 
  if(halftimeLeft>0&&state==='play'){halftimeLeft=Math.max(0,halftimeLeft-dt);dt=0}

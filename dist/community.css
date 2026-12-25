@@ -1,0 +1,51 @@
+#communityPage[hidden],#communityLauncher[hidden],#communityGameSettings[hidden]{display:none!important}
+#communityLauncher,#communityGameSettings{position:fixed;z-index:20;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));font:700 13px/1.3 system-ui,sans-serif;letter-spacing:.02em;padding:11px 16px;background:#171e29;color:#fff4d5;border:2px solid var(--team-accent,#e9b75a);border-radius:0;box-shadow:3px 3px #0009;cursor:pointer}
+#communityGameSettings{bottom:max(66px,calc(env(safe-area-inset-bottom) + 60px))}
+body.community-open #communityLauncher,body.community-open #communityGameSettings{display:none!important}
+body.playing #communityLauncher{bottom:12px;right:12px;font-size:11px;padding:7px 10px}
+@media(max-width:720px){body.playing #communityLauncher{bottom:auto;top:70px;right:6px}}
+#communityPage{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;max-height:100dvh;overflow:hidden;background:#11151d;color:#eee9de;font:15px/1.4 system-ui,sans-serif;text-align:left;touch-action:pan-y}
+#communityPage *{box-sizing:border-box}
+#communityPage header{flex:none;background:#1b2432;border-bottom:3px solid var(--team-accent,#eab75a);padding:16px clamp(14px,4vw,54px) 12px}
+#communityPage .community-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#communityPage h2{font:700 clamp(19px,3vw,30px)/1.2 system-ui,sans-serif;margin:0;letter-spacing:.04em;text-transform:uppercase}
+#communityPage h3{font-size:18px;margin:0 0 12px}
+#communityPage h4{margin:12px 0 4px}
+#communityPage .community-version{font-size:12px;color:#bec5d1;margin-top:3px}
+#communityPage nav{position:static!important;display:flex!important;flex-wrap:wrap;gap:6px;margin-top:14px;width:auto!important;transform:none!important}
+#communityPage button{cursor:pointer;background:#27334a;border:1px solid #67768a;color:#f9f5eb;padding:9px 15px;font:700 13px/1.2 system-ui,sans-serif;text-transform:uppercase;min-height:36px;min-width:0;height:auto;width:auto;border-radius:0;touch-action:manipulation;position:static!important;box-shadow:none}
+#communityPage button:hover,#communityPage button:focus-visible,#communityPage button[aria-current="page"]{background:var(--team-accent,#eab75a);color:#10151c;border-color:#f3d18c}
+#communityPage button:disabled{opacity:.5;cursor:default}
+#communityPage .primary{background:var(--team-accent,#eab75a);color:#11151b;border-color:#f3d18c}
+#communityPage .community-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px clamp(14px,4vw,54px) 32px;touch-action:pan-y}
+#communityPage .community-content{max-width:1200px;margin:0 auto}
+#communityPage .community-card{background:#1b2432;border:1px solid #3e4e64;padding:16px;min-width:0;margin-bottom:12px}
+#communityPage .community-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:start}
+#communityPage input,#communityPage textarea,#communityPage select{display:block;width:100%;max-width:100%;background:#0c1521;border:1px solid #79879b;border-radius:0;color:#fff;padding:11px;font:15px/1.35 system-ui,sans-serif;margin:5px 0 13px;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#communityPage textarea{min-height:110px;resize:vertical}
+#communityPage label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#d5dbe3}
+#communityPage input[type=checkbox]{display:inline;width:auto;margin:0 7px 0 0}
+#communityPage .community-note,#communityPage small{color:#b2bdcc;line-height:1.45;font-size:13px}
+#communityPage .community-note{margin:6px 0 12px}
+#communityPage .community-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#communityPage .community-row button{flex:none}
+#communityPage .community-thread{display:block;width:100%;background:#192536;border:1px solid #43556c;text-align:left;white-space:normal;text-transform:none;padding:12px;margin:7px 0;color:#f5f4f0}
+#communityPage .community-thread strong{display:block;overflow-wrap:anywhere;font-size:15px}
+#communityPage .community-thread small{display:block;font-weight:400;margin-top:4px}
+#communityPage .community-message{border-left:3px solid #516d91;background:#111b29;padding:10px 12px;margin:9px 0;overflow-wrap:anywhere}
+#communityPage .community-message[data-role=owner],#communityPage .community-message[data-role=admin]{border-color:#eeb956}
+#communityPage .community-message p{white-space:pre-wrap;margin:6px 0 0}
+#communityPage .community-role{color:#eec572;font-weight:bold;text-transform:uppercase;font-size:12px}
+#communityPage .community-status{min-height:22px;color:#f0d18b;margin:9px 0 0;overflow-wrap:anywhere}
+#communityPage .community-changelog ul{padding-left:21px;margin:8px 0 12px}
+#communityPage .community-changelog li{margin:4px 0}
+#communityPage .community-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#communityPage .community-empty{padding:12px 0;color:#aab7c7}
+#communityPage .community-chat-log{max-height:48vh;overflow-y:auto;overscroll-behavior:contain}
+#communityPage .community-role-list>div{padding:9px;border-bottom:1px solid #43556c}
+#accountRank{color:#ffd27b;font-weight:700;margin:6px 0}
+@media(max-width:740px){#communityPage .community-grid,#communityPage .community-forms{grid-template-columns:1fr}#communityPage header{padding:12px 14px}#communityPage nav{margin-top:9px}#communityPage nav button{padding:7px 9px;font-size:11px}#communityPage .community-scroll{padding:12px 14px 28px}#communityPage .community-card{padding:12px}}
+html:has(body.community-open),body.community-open{touch-action:pan-y!important}
+#communityPage,#communityPage *{touch-action:pan-y}
+#communityPage input,#communityPage textarea{user-select:text}
+#communityPage button{touch-action:manipulation}

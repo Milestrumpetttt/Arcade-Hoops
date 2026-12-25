@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><link rel="icon" href="arcade-hoops-logo.png"><title>Arcade Hoops</title><meta name="description" content="Fast-paced retro arcade basketball. Play college and pro matchups in Arcade Hoops."><meta name="theme-color" content="#151419">
-<style>
+<link rel="stylesheet" href="community.css"><style>
 *{box-sizing:border-box;touch-action:none;user-select:none}
 body{margin:0;background:#08091d;display:grid;place-items:center;height:100dvh;color:white;font:bold 14px monospace;overflow:hidden}
 main{width:min(100vw,177.7778dvh);position:relative;container-type:inline-size}
@@ -812,12 +812,15 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
  <div id="accountResetField" hidden><label for="accountResetEmail">RECOVERY EMAIL</label><input id="accountResetEmail" type="email" autocomplete="email"><button id="accountSendReset">SEND RESET LINK</button></div>
 </div>
 <div id="accountRecovery" hidden><label for="accountNewPassword">NEW PASSWORD</label><input id="accountNewPassword" type="password" minlength="8" autocomplete="new-password"><button id="accountSetPassword">UPDATE PASSWORD</button></div>
-<div id="accountSignedIn" hidden><p id="accountWelcome"></p><label for="profileUsername">USERNAME</label><input id="profileUsername" maxlength="20" autocomplete="nickname"><button id="profileSave">SAVE USERNAME</button><button id="accountSignOut">SIGN OUT</button></div>
+<div id="accountSignedIn" hidden><p id="accountWelcome"></p><p id="accountRank" hidden></p><label for="profileUsername">USERNAME</label><input id="profileUsername" maxlength="20" autocomplete="nickname"><button id="profileSave">SAVE USERNAME</button><button id="accountSignOut">SIGN OUT</button></div>
 <p id="accountStatus" role="status" aria-live="polite"></p>
 <button id="accountBack">‹ BACK</button>
 </section>
 <div id="options" class="stack" hidden>
-<h2>SETTINGS</h2>
+<h2>SETTINGS <small>ALPHA 0.5</small></h2>
+<button id="settingsFeedback">FEEDBACK <span>›</span></button>
+<button id="settingsChangelog">CHANGELOG <span>›</span></button>
+<button id="settingsStaff" hidden>STAFF PANEL <span>›</span></button>
 <button id="auto">AUTO SWITCH</button>
 <button id="audioBtn">SOUND</button>
 <button id="crowdTheme">CROWD: TEAM COLORS</button>
@@ -898,4 +901,12 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
 </section>
 <section id="timeoutCoach" hidden aria-label="Timeout coaching"><header><span>TIMEOUT · COACHING</span><span id="coachClock">12s</span></header><label>DEFENSIVE COVERAGE<select id="defenseSelect"><option value="-1">AUTO</option><option value="0">DROP</option><option value="1">SWITCH</option><option value="2">2-3 ZONE</option><option value="3">PRESS</option><option value="4">TRAP</option><option value="5">MAN TO MAN</option><option value="6">3-2 ZONE</option><option value="7">1-3-1</option><option value="8">BOX + ONE</option></select></label><div class="subs"><button id="sub0">PG</button><button id="sub1">SG</button><button id="sub2">SF</button><button id="sub3">PF</button><button id="sub4">C</button></div><button id="coachResume">RESUME GAME</button></section><button id=timeout hidden aria-label="Call timeout or resume play">TIMEOUT</button><nav><button id=guide aria-label="Controls">?</button><button id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M1 8H6L13 2V22L6 16H1Z"/><path id=waves d="M15 8h2v8h-2zm4-4h2v16h-2z"/></svg></button><button id=full aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M2 2h8v3H5v5H2zm20 0v8h-3V5h-5V2zM2 22v-8h3v5h5v3zm20 0h-8v-3h5v-5h3z"/></svg></button><button id=pause hidden aria-label="Pause">II</button><button id="cameraToggle" aria-label="Change camera">CAM</button></nav>
 <div id=pad><div id=stick><i></i></div><div id=actions><button id=screen>SCREEN</button><button id=spin>SPIN</button><button id=back>STEP</button><button id=jump>JUMP</button><button id=cross>CROSS</button><button id=dash>SPRINT</button><button id=pass>PASS</button><button id=shoot>SHOOT</button></div></div></main>
-<script src="supabase-client.js"></script><script src="college.js"></script><script src="venues.js"></script><script src="rosters.js"></script><script src="game.js"></script><script src="camera.js"></script><script src="arena.js"></script><script src="account.js"></script></html>
+<button type="button" id="communityLauncher" hidden>FEEDBACK · ALPHA 0.5</button>
+<button type="button" id="communityGameSettings" hidden>GAME SETTINGS</button>
+<section id="communityPage" hidden aria-labelledby="communityTitle">
+ <header><div class="community-header"><div><h2 id="communityTitle">Feedback</h2><div class="community-version" id="communityIdentity">Arcade Hoops · Alpha 0.5</div></div><button type="button" id="communityBack">BACK</button></div>
+ <nav id="communityNav" aria-label="Community sections"></nav><p class="community-status" id="communityStatus" role="status" aria-live="polite"></p></header>
+ <div class="community-scroll"><div class="community-content" id="communityContent"></div></div>
+</section>
+
+<script src="supabase-client.js"></script><script src="college.js"></script><script src="venues.js"></script><script src="rosters.js"></script><script src="game.js"></script><script src="camera.js"></script><script src="arena.js"></script><script src="account.js"></script><script src="community.js"></script></html>

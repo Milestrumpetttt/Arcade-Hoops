@@ -271,7 +271,7 @@ function openRoster(t){
   for(const value of [position,'#'+(r.number||'–')]){const cell=document.createElement('span');cell.textContent=value;el.append(cell)}
   if(slot>=0){
    const select=document.createElement('select');select.className='lineup-select';select.setAttribute('aria-label','Starting '+position)
-   ;(realRosters[team]||[]).forEach((raw,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=raw[0]+' · #'+raw[1];select.append(option)})
+   ;(realRosters[team]||[]).forEach((base,i)=>{const raw=window.arcadeCommunity?.record(team,base,i)||base;const option=document.createElement('option');option.value=String(i);option.textContent=raw[0]+' · #'+raw[1];select.append(option)})
    select.value=String(r.idx)
    select.onchange=()=>{
     const next=Number(select.value),ids=lineup.map(pair=>pair[0].idx),previous=ids.indexOf(next)
