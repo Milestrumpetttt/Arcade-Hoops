@@ -1,4 +1,4 @@
-/* Arcade Hoops Alpha 0.5: feedback, staff tools, and local testing. */
+/* Arcade Hoops Alpha 0.6: feedback, staff tools, and local testing. */
 (()=>{
 'use strict'
 const endpoint='https://baheuzpiesrncxxfejhg.supabase.co/functions/v1/arcade-community'
@@ -49,7 +49,7 @@ function refreshLauncher(){
  const launcher=el('communityLauncher'),settings=el('communityGameSettings')
  const gameState=typeof state==='string'?state:'menu'
  launcher.hidden=isOpen() || !staff()
- launcher.textContent=staff()?'STAFF PANEL · '+roleLabel(role):'FEEDBACK · ALPHA 0.5'
+ launcher.textContent=staff()?'STAFF PANEL · '+roleLabel(role):'FEEDBACK · ALPHA 0.6'
  settings.hidden=isOpen()||gameState!=='pause'
  if(el('settingsStaff'))el('settingsStaff').hidden=!staff()
  document.body.classList.toggle('limited-access',!staff())
@@ -72,7 +72,7 @@ async function refreshRole(){
  }catch{if(epoch!==authEpoch)return;role='guest';userId=null;localTest={};displayName='Guest'}
  if(!wasStaff&&staff()&&typeof state!=='undefined'&&state==='menu'&&typeof preferredLeague!=='undefined'&&typeof switchLeague==='function'&&league!==preferredLeague)switchLeague(preferredLeague)
  refreshLauncher()
- if(isOpen()){el('communityIdentity').textContent='Alpha 0.5 · '+displayName+' · '+roleLabel(role)}
+ if(isOpen()){el('communityIdentity').textContent='Alpha 0.6 · '+displayName+' · '+roleLabel(role)}
 }
 function saveTest(){if(!staff()||!userId)return;try{localStorage.setItem('arcadehoops.test.'+userId,JSON.stringify(localTest))}catch{}}
 function open(tab){
@@ -89,13 +89,13 @@ function close(){
  resumeState=false;refreshLauncher()
 }
 function tabs(){
- const items=staff()?[['settings','Settings'],['feedback','Feedback'],['changelog','Changelog']]:[['requestRank','Request rank']]
+ const items=staff()?[['settings','Settings'],['feedback','Feedback'],['changelog','Changelog']]:[['feedback','Feedback'],['changelog','Changelog'],['requestRank','Request rank']]
  if(staff())items.push(['inbox','Staff inbox'],['chat','Staff chat'],['testing','Test lab'])
  if(role==='owner')items.push(['roles','Ranks'],['rankRequests','Rank requests'])
  nav.replaceChildren(...items.map(([key,label])=>{
   const b=button(label,()=>navigate(key));if(key===current)b.setAttribute('aria-current','page');return b
  }))
- el('communityIdentity').textContent='Alpha 0.5 · '+displayName+' · '+roleLabel(role)
+ el('communityIdentity').textContent='Alpha 0.6 · '+displayName+' · '+roleLabel(role)
 }
 function navigate(tab){
  current=tab;openedThread=null;renderVersion++;status('')
@@ -115,7 +115,7 @@ function navigate(tab){
  else if(current==='requestRank')renderRankRequest()
 }
 function renderSettings(){
- const c=card('Arcade Hoops · Alpha 0.5')
+ const c=card('Arcade Hoops · Alpha 0.6')
  c.append(note('Help us improve this early build. Bug reports, questions and suggestions are welcome.'),row(button('Feedback',()=>navigate('feedback'),'primary'),button('Changelog',()=>navigate('changelog'))))
  if(staff())c.append(row(button('Staff inbox',()=>navigate('inbox')),button('Staff chat',()=>navigate('chat')),button('Test lab',()=>navigate('testing'))))
  if(role==='owner')c.append(button('Manage ranks',()=>navigate('roles')))
@@ -125,7 +125,7 @@ function renderSettings(){
 }
 function renderFeedback(){
  const c=card('Send feedback')
- c.append(note('Found a bug? Tell us what happened, which teams you used, and how to reproduce it. Your feedback helps shape Alpha 0.5.'))
+ c.append(note('Found a bug? Tell us what happened, which teams you used, and how to reproduce it. Your feedback helps shape Alpha 0.6.'))
  if(role==='guest')c.append(note('No account needed. Save your private recovery code to reopen these conversations on another device or domain.'))
  const subject=field(c,'Subject','input',{maxLength:100,placeholder:'e.g. Ball disappears after a rebound'})
  const body=field(c,'Feedback','textarea',{maxLength:4000,placeholder:'Describe the issue or idea…'})
@@ -269,18 +269,63 @@ function record(team,base,index){
  const a=base.slice()
  a[0]=p.name||a[0];a[1]=p.number??a[1];a[2]=p.position||a[2];a[3]=Number(p.height)||a[3];return a
 }
+// Earlier version groupings are reconstructed from the development history.
+const changeHistory=[
+ ['0.1','First tip-off',[
+  'Original retro 5-on-5 basketball, keyboard movement, passing and shooting.',
+  'NBA team selection, court markings, team colors, scoreboards and illustrated pixel players.',
+  'CPU opponents, basic possession changes, dribbling and arcade shot timing.',
+  'Improved player sprites, sideline seating, court spacing and authentic tip-offs.']],
+ ['0.2','On-court rules and controls',[
+  'Out-of-bounds, inbound plays, fouls, free throws, charges and bonus rules.',
+  'Controller support, player switching, guarding, screens, blocks, steals and dribble chains.',
+  'Stepbacks, crossovers, spin moves, layups and standing/driving dunks.',
+  'Team rebounding, box-outs, loose balls, shot/period clocks and timeouts.',
+  'Team-specific AI defenses, difficulty levels and improved shooting and rim physics.']],
+ ['0.3','College basketball and presentation',[
+  'College D1 teams, NCAA/NBA rules, home arena themes and school band audio.',
+  'Retro cover and menu; exhibition setup with team selection.',
+  'Halftime band performances, crowd reactions, student sections and fan waves.',
+  'Player archetypes, roster names, team jerseys, hairstyle and gear variety.',
+  'Shot timing by player, distance and contest, shot feedback and perfect-shot effects.',
+  'Camera transitions, ankle breakers, poster dunks and gameplay animations.']],
+ ['0.4','Arcade Hoops and customization',[
+  'Arcade Hoops branding, Cloudflare Pages hosting and exportable builds.',
+  'Four team uniform options, editable jersey/shorts/shoes and five saved presets.',
+  'Real player previews, lineup editing, team colors in menus and favorite-team defaults.',
+  'Court/arena selection previews, broadcast and behind-basket camera choices.',
+  'Adjustable shot meter orientation, speed and colors; basketball pattern selector.',
+  'Improved AI spacing, team defense, rebounding, pump fakes and traveling rules.']],
+ ['0.5','Community and broadcast',[
+  'Username/password accounts, optional email recovery, shared account preferences.',
+  'Feedback conversations, owner/admin moderation, tester ranks, private staff chat and rank requests.',
+  'Tester custom rosters and match scenarios; limited public access.',
+  'Instant replay system with adjustable frequency and real ball-flight effects.',
+  'Crowd audio, varied reactions, better net animation and smoother camera controls.',
+  'Arena and uniform UI improvements, saved user preferences and gameplay balance.']],
+ ['0.6','Arena and gameplay update',[
+  'Public release of the latest gameplay improvements; existing staff access rules remain.', 'New device-specific installation guides and a downloadable watermarked HTML launcher.',
+  'Complete arena roofs, interior camera placement, lower bowls, club levels and upper decks.',
+  'Broadcast-first Director Cam, close shot angles, moving Drone Cam and highlight replays.',
+  'Maryland student wall and pep band placement, coordinated student shirts, fuller band rotations and halftime playlists.',
+  '50 distinct basketball designs, court-facing shot clocks, buzzer and halftime transitions.',
+  'Smaller perfect and yellow timing bands; deep threes and difficult fades stay challenging.',
+  'Stepback and drift threes reduce contest when creating separation; skilled shooters can make contested regulation-range shots.',
+  'Two-sided box-outs and offensive rebounds, ball protection, reduced dribble spamming and more varied player hair.']]
+]
+let changesPage=changeHistory.length-1
 function renderChangelog(){
- const c=card('Alpha 0.5 · Arena + ball update');c.classList.add('community-changelog')
- const sections=[
-  ['Public gameplay update', ['Director defaults to the normal broadcast view during possession and uses closeups on selected shots.', 'Maryland student wall and pep band are behind the correct basket, with matching student shirts.', 'Reduced yellow timing zones and improved contested-shot balance for skilled shooters.']],
-  ['Arena and basketball polish', ['Arena cameras now stay inside the venue, with an opaque roof interior and realistic long-span lighting trusses.', '50 visibly distinct basketball designs, including multicolor and high-contrast panels.', 'Venue-specific lower, club and upper tiers, closed roof geometry, and court-facing 3D shot clocks.', 'Live moving Drone Cam and closer Director cameras. Fadeaway and drift shot animations, two-sided box-outs and offensive rebounds.', 'Closer Broadcast Cam, High Broadcast and Baseline Broadcast angles, and camera names on the in-game control.', 'Tiered seating, suite and concourse levels, roof panels with trusses and lights, and a close Drone Cam on highlight replays.', 'Smaller shot timing zones, especially deeper college threes, stepbacks and drifting threes.', 'Ballhandlers can protect the ball against steal attempts. Repeating moves increases turnover risk, and ankle breakers depend on defender skill, help coverage and move variety.', 'Shorter, varied player hair silhouettes.']],
-  ['Broadcast and gameplay polish', ['Director Cam follows possessions, tracks shots and drives, and visits the crowd during timeouts.', 'Instant replay includes interpolated player movement, real ball flight, net motion, perfect-shot effects and poster animations, with adjustable frequency.', 'College halftime has a buzzer, arena camera and a skippable five-minute marching band show. NBA games have a short halftime break.', 'Improved crowd detail, camera-relative ball and net rendering, shot contest balance and rebounding.', 'Both Pages sites share accounts, ranks, feedback and cloud-saved preferences.']],
-  ['Community update', ['Username and password accounts with optional email recovery.', 'Feedback conversations for signed-in players and guests, with owner/admin replies.', 'Owner-controlled admin and tester ranks, staff inbox, and private staff chat.', 'Tester custom player rosters and match scenarios, including configurable period length and scores.', 'Changelog and feedback access from settings, including the in-game pause menu.']],
-  ['Earlier alpha development', ['NBA and college exhibition teams, lineups, player appearances, alternate uniforms and saved presets.', 'Arcade shooting meter, contest and block logic, dribble chains, stepbacks, pump fakes, dunks and layups.', 'Rebounding, steals, charges, bonus/free throws, inbounds, violations and timeouts.', 'Team-specific court themes, expanded seating, animated crowds, broadcast and behind-the-basket cameras, replays.', 'Difficulty levels, controller controls, team preferences, shot meter and ball pattern customization.', 'Arcade Hoops branding and Cloudflare Pages hosting.']],
-  ['Planned · subject to change', ['Online multiplayer and account-based stats.', 'Career and dynasty modes.', 'More comprehensive roster and league customization.', 'Better arena accuracy, animations, AI decision-making, performance and gameplay balance.', 'Additional tester tools, invitation controls and account recovery improvements.']]
- ]
- for(const [heading,items] of sections){c.append(create('h3','',heading));const list=create('ul');for(const item of items)list.append(create('li','',item));c.append(list)}
- c.append(button('Send feedback',()=>navigate('feedback'),'primary'));content.append(c)
+ const [version,title,items]=changeHistory[changesPage]
+ const c=card('ALPHA '+version+' — '+title);c.classList.add('community-changelog')
+ const prev=button('◀  OLDER',()=>turn(-1)),next=button('NEWER  ▶',()=>turn(1))
+ prev.disabled=changesPage===0;next.disabled=changesPage===changeHistory.length-1
+ const page=create('span','changelog-position',String(changesPage+1)+' / '+changeHistory.length)
+ const navigation=row(prev,page,next);navigation.classList.add('changelog-navigation')
+ function turn(delta){changesPage=Math.max(0,Math.min(changeHistory.length-1,changesPage+delta));content.replaceChildren();renderChangelog();content.closest('.community-scroll')?.scrollTo?.(0,0)}
+ c.append(navigation)
+ if(changesPage<4)c.append(note('Earlier alpha history · reconstructed from development milestones.'))
+ const list=create('ul');for(const item of items)list.append(create('li','',item));c.append(list)
+ content.append(c)
 }
 window.arcadeCommunity={isOpen,record,canAccessFull:staff,periodLength:()=>Math.max(15,Math.min(600,Number(selectedTest().period)||180)),startScores:()=>[Math.max(0,Math.min(99,Number(selectedTest().homeScore)||0)),Math.max(0,Math.min(99,Number(selectedTest().awayScore)||0))],skipCeremonies:()=>!!selectedTest().skip}
 el('communityLauncher').onclick=()=>open(staff()?'inbox':'feedback')

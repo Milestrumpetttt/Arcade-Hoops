@@ -211,7 +211,7 @@ function challengeWindup(p,dt){
  // A closeout is only a jump if the defender commits to it. Roll once per shot.
  if(p.contestCharge!==chargeStart&&hold>=[.52,.44,.32,.24][difficulty]&&gap<30){
   p.contestCharge=chargeStart
-  if(Math.random()<[.13,.20,.34,.48][difficulty]&&shotContest(owner,p)>.2){
+  if(Math.random()<[.13,.20,.34,.48][difficulty]&&shotContest(owner,p,chargeMotion)>.2){
    p.jump=.54;p.reach=.32;p.slam=false
   }
  }
@@ -526,7 +526,7 @@ function contestRelease(p,f,dt){
  // Only a hand already near the release can touch the ball. One attempt per shot.
  if(!f.contestTried&&p.reach>0&&p.jump>0&&gap<limit&&f.u<(finish?.31:.16)){
   f.contestTried=true
-  const odds=([.08,.12,.17,.22][difficulty]||.12)*clamp((limit+5-gap)/10,0,1)
+  const odds=([.08,.12,.17,.22][difficulty]||.12)*clamp((limit+5-gap)/10,0,1)*(f.points===3&&f.motion!=='set'&&f.motion?Math.max(.12,f.contest||0):1)
   if(Math.random()<odds){f.block=true;f.good=false;say('BLOCK!',.65)}
  }
  return true
@@ -1095,7 +1095,7 @@ function shotProfile(p,kind='',ft=false){
  const d=dist(p,rim(p.t)),range=clamp(d/150,0,1),three=outsideArc(p,p.t)
  const role=p.i,roleFactor=three?[1.12,1.24,.94,.94,.68][role]:kind==='layup'||d<70?[1.08,.96,1.22,1.10,1.16][role]:[1.08,1.16,1.00,1.04,.87][role]
  const r=playerRecord(p),individual=r?clamp(.90+Math.min(r.exp,8)*.018+(three&&r.position.includes('G')?.035:0)+(d<70&&r.height>80?.035:0),.9,1.12):1
- const contest=ft?0:shotPressure(p).contest,maxRange=([247,264,229,238,207][role])-((p.t?away:home)>=30?13:0)
+ const contest=ft?0:shotPressure(p,kind===''&&p===owner&&!p.t?chargeMotion:'set').contest,maxRange=([247,264,229,238,207][role])-((p.t?away:home)>=30?13:0)
  const position=(r?.position||'').toUpperCase(),isGuard=position.includes('G'),bigThree=three&&role>=3&&!isGuard
  const bad=!ft&&d>maxRange+25,hard=!ft&&(contest>.72||d>maxRange)
  let window=bad?0:bigThree?(d>maxRange||contest>.08?0:Math.max(.0035,.008*(1-contest*.6))):hard?.005:clamp(.030*roleFactor*individual*(three&&isGuard?1.10:1)*(ft?1.12:three?clamp(1-(d-150)*.004,.60,1.02):1.30-.31*range)*(1-contest*.52),.012,.047)
@@ -1129,6 +1129,7 @@ function beginCharge(kind=''){
  const away=owner.vx*dir(owner.t)<-30,drifting=Math.hypot(owner.vx,owner.vy)>68&&Math.abs(owner.vy)>42
  chargeMotion=jumper?(stepback?'stepback':away?'fade':drifting?'drift':'set'):'set'
  chargeFade=jumper&&(stepback||away)
+ chargeDrift=[owner.vx||0,owner.vy||0]
  shotChallenger=owner.t||free?null:chooseChallenger(owner)
  combo=null;hold=0;chargeStart=performance.now();chargeKind=kind
  chargeProfile=shotProfile(owner,kind,!!free)
@@ -1138,7 +1139,7 @@ function chargeValue(){return clamp((performance.now()-chargeStart)/(1000*charge
 function recordRelease(p,u){
  meterX=p.x;meterY=p.y;meterValue=u;meterFeedback=timingText(u);meterLife=.62
 }
-let chargeStart,chargeKind='',chargeFade=false,chargeMotion='set',chargeProfile={duration:.8,height:64,width:94},meterX,meterY,meterLife=0,meterValue,burst=0,recover=0
+let chargeStart,chargeKind='',chargeFade=false,chargeMotion='set',chargeDrift=[0,0],chargeProfile={duration:.8,height:64,width:94},meterX,meterY,meterLife=0,meterValue,burst=0,recover=0
 let players,owner,focus,flight,clock,age,hold,score,lock,toast,ttl,cool,decide,elapsed,stats,keys={},joy=[0,0]
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),rim=t=>({x:t?70:570,y:224}),side=t=>players.filter(p=>p.t===t),dir=t=>t?-1:1
 let rbDown=0,touchGuard=false
@@ -1675,9 +1676,9 @@ function finish(kind){
  if(kind==='layup'){if(!gather)gather={p:owner,x:owner.x,y:owner.y,steps:0,travel:0};beginCharge(kind);return}
  combo=null;hold=shotCenter;shot(kind)
 }
-function shotPressure(p){
- let defender=nearest(side(1-p.t),p),contest=shotContest(p,defender)
- for(const b of side(1-p.t)){const v=shotContest(p,b);if(v>contest){defender=b;contest=v}}
+function shotPressure(p,motion='set'){
+ let defender=nearest(side(1-p.t),p),contest=shotContest(p,defender,motion)
+ for(const b of side(1-p.t)){const v=shotContest(p,b,motion);if(v>contest){defender=b;contest=v}}
  return {defender,contest}
 }
 function defensiveSkill(b,handler){
@@ -1686,19 +1687,35 @@ function defensiveSkill(b,handler){
  const stopper=/Alex Caruso|Matisse Thybulle|Dyson Daniels|OG Anunoby|Rudy Gobert|Victor Wembanyama|Evan Mobley|Jaden McDaniels|Toumani Camara|Derrick White|Bam Adebayo|Amen Thompson|Lu Dort/i.test(record?.name||'')
  return (inside?(big?1.16:.88):(quick?1.14:.83))*(stopper?1.20:1)
 }
-function shotContest(p,b){
+function shotContest(p,b,motion='set'){
  if(!b||b.fall>0)return 0
- const gap=dist(p,b),front=dir(p.t)*(b.x-p.x)
- return clamp(clamp((37-gap)/25,0,1)*(front>=-4?1:front>-15?.45:.12)*(b.jump>0||b.reach>0?1:.75)*defensiveSkill(b,p),0,1)
+ const rawGap=dist(p,b),front=dir(p.t)*(b.x-p.x)
+ let gap=rawGap,adjust=1
+ if(outsideArc(p,p.t)&&['stepback','drift','fade'].includes(motion)){
+  // Move the effective release point away from the original defender. A
+  // help defender standing in the release path still provides a contest.
+  let dx=0,dy=0
+  if(motion==='stepback'||motion==='fade')dx=-dir(p.t)*(motion==='stepback'?20:10)
+  else {const v=p.t?[p.vx||0,p.vy||0]:chargeDrift,len=Math.hypot(...v)||1;dx=v[0]/len*13;dy=v[1]/len*17}
+  const projected=Math.hypot(p.x+dx-b.x,p.y+dy-b.y)
+  if(projected>rawGap){
+   gap=projected
+   adjust=motion==='stepback'?.28:motion==='drift'?.64:.82
+  }else if(motion==='stepback'&&front>=-4)adjust=.52
+  // A defender right on the shooter with a hand up can still affect release.
+  if(rawGap<9&&(b.jump>0||b.reach>0)){gap=Math.min(gap,rawGap+8);adjust=Math.max(adjust,.64)}
+ }
+ return clamp(clamp((37-gap)/25,0,1)*(front>=-4?1:front>-15?.45:.12)*(b.jump>0||b.reach>0?1:.75)*defensiveSkill(b,p)*adjust,0,1)
 }
 function shot(kind=''){
  gather=null; if(free)return shootFree()
  if(!owner.t&&(kind===''||kind==='layup')){const profile=shotProfile(owner,kind,false);chargeProfile.perfectWindow=profile.perfectWindow;chargeProfile.goodWindow=profile.goodWindow;chargeProfile.yellowWindow=profile.yellowWindow}
  let p=owner,q=rim(p.t),d=dist(p,q),three=outsideArc(p,p.t),
  def=!p.t&&shotChallenger&&dist(shotChallenger,p)<52&&!shotChallenger.fall?shotChallenger:nearest(side(1-p.t),p),close=dist(def,p),
- contest=shotPressure(p).contest,
+ motion=kind?'set':p.t?(p.vx*dir(p.t)<-35?'fade':Math.abs(p.vy)>45?'drift':'set'):chargeMotion,
+ contest=shotPressure(p,motion).contest,
  error=p.t?0:Math.abs(hold-shotCenter),tier=p.t?2:timingTier(hold),perfect=!p.t&&tier===3,layup=kind==='layup',dunk=!layup&&(p.t?kind==='drive'||d<32&&close>20&&p.i>=3:kind==='standing'||kind==='drive')
- let chance=(dunk?.99:three?.56:.77)-Math.max(0,d-175)*.0045-Math.max(0,27-close)*.009+([.15,0,-.08,-.16][difficulty]||0)-(p.reserve?.035:0)
+ let chance=(dunk?.99:three?.56:.77)-Math.max(0,d-175)*.0045-Math.max(0,27-close)*.009*(three&&motion!=='set'?Math.max(.15,contest):1)+([.15,0,-.08,-.16][difficulty]||0)-(p.reserve?.035:0)
  if(!p.t){
  if(!kind||layup)recordRelease(p,hold);else{meterLife=0;meterFeedback=''}
  chance+=[-.43,-.15,.25,.46][tier]-Math.max(0,error-.088)*.3
@@ -1739,7 +1756,7 @@ function shot(kind=''){
   tried=true
   block=Math.random()<[.08,.12,.17,.22][difficulty]
  }
- flight={kind,layup,p,x:p.x+dir(p.t)*8,y:p.y,z:43,q,contester:def!==focus&&close<26&&!def.fall?def:null,contestJump:!!def.jump,contestTried:tried,shot:true,points:(dunk||layup)?2:three?3:2,dunk,block,good:!block&&Math.random()<clamp(chance,bigThree?0:.025,1),d:layup?.39:dunk?kind==="drive"?Math.max(.34,d/210):.27:.4+d*.0013,u:0}
+ flight={kind,layup,p,x:p.x+dir(p.t)*8,y:p.y,z:43,q,contester:def!==focus&&close<26&&!def.fall?def:null,contestJump:!!def.jump,contestTried:tried,motion,contest,shot:true,points:(dunk||layup)?2:three?3:2,dunk,block,good:!block&&Math.random()<clamp(chance,bigThree?0:.025,1),d:layup?.39:dunk?kind==="drive"?Math.max(.34,d/210):.27:.4+d*.0013,u:0}
  // A late reaching contest can catch the shooter's arm. A set guard stays legal.
  let putback=elapsed-(p.boardTime??-100)<2.2&&d<110,late=def!==focus&&close<32&&!(def.fall>0)&&Math.random()<(putback?.004:d<90?.014:.012)
  if(late){def.swipe=.24;def.face=Math.sign(p.x-def.x)||1}
@@ -1749,7 +1766,7 @@ function shot(kind=''){
  flight.finishStyle=dunk?'dunk':layup&&Math.random()<.52?'bank':Math.random()<.21?'rattle':'swish'
  flight.poster=dunk&&flight.good&&contest>.27&&close<36&&Math.random()<.48?def:null
  stats[p.t][1]++;p.jump=.54;p.slam=dunk
- const style=!dunk&&!layup&&!kind?(p.t?(p.vx*dir(p.t)<-35?'fade':Math.abs(p.vy)>45?'drift':'set'):chargeMotion):'set'
+ const style=!dunk&&!layup&&!kind?motion:'set'
  p.releaseStyle=style;p.releaseAt=elapsed;p.releaseVX=style==='fade'||style==='stepback'?-dir(p.t)*(style==='stepback'?38:53):style==='drift'?clamp(p.vx,-45,45):0;p.releaseVY=style==='drift'?clamp(p.vy,-90,90):0
  say(flight.fouler?'CONTACT!':block?'BLOCK!':p.t?'':kind?layup?'LAYUP':kind==='drive'?'DRIVING DUNK':'STANDING DUNK':timingText(hold),.65)
  hold=null;tone(240,.18,550,'triangle')

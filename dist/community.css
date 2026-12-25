@@ -50,7 +50,7 @@ html:has(body.community-open),body.community-open{touch-action:pan-y!important}
 #communityPage input,#communityPage textarea{user-select:text}
 #communityPage button{touch-action:manipulation}
 
-body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #settingsFeedback, body.limited-access #settingsChangelog, body.limited-access #college, body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
+body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #college, body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
 
 /* Match the game console rather than give staff tools a separate visual style. */
 #communityPage{background:#161a20;color:#f4f1e9}
@@ -63,3 +63,5 @@ body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings)
 #communityPage .community-thread{background:#242a31;border-color:#454b53;font:15px/1.35 system-ui,sans-serif}
 #communityPage .community-message{background:#191d22}
 #communityLauncher:hover,#communityGameSettings:hover{background:var(--team-accent,#ffd168);color:var(--team-text,#161a20)}
+
+.changelog-navigation{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:12px 0 20px}.changelog-position{font-family:ArcadeHardwood,monospace;color:#b9c5d3;text-align:center;white-space:nowrap}.changelog-navigation button:disabled{opacity:.30;cursor:default}.community-changelog li{margin-bottom:10px}
