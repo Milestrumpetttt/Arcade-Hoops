@@ -54,7 +54,7 @@ function refreshLauncher(){
  if(el('settingsStaff'))el('settingsStaff').hidden=!staff()
  document.body.classList.toggle('limited-access',!staff())
  if(!staff() && typeof league!=='undefined' && league!==0 && typeof switchLeague==='function')switchLeague(0)
- if(!staff() && el('rules')) el('rules').value='nba' 
+ if(el('rules')) {el('rules').querySelector('option[value=ncaa]').hidden=!staff(); if(!staff())el('rules').value='nba'} 
  const badge=el('accountRank')
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }

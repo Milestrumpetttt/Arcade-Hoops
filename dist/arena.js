@@ -194,7 +194,7 @@ $('listen').onclick=()=>{
  muted=false;$('waves').style.display='';playBand(home);$('listen').textContent='Ⅱ BAND'
 }
 tabs.forEach((b,i)=>b.onclick=()=>switchLeague(i))
-$('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=$('rules').value;wake();start()}
+$('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=window.arcadeCommunity?.canAccessFull()?$('rules').value:'nba';wake();start()}
 $('how').onclick=()=>{closeMenuSide();instructions()}
 restoreMatchup();if(favoriteDefault&&favoriteTeam>=0)setFavoriteDefault();else switchLeague(league)
 let page='intro'
