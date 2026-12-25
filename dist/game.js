@@ -35,6 +35,7 @@ const renderScale=2;canvas.width=640*renderScale;canvas.height=360*renderScale
 let c=canvas.getContext('2d');c.scale(renderScale,renderScale);c.imageSmoothingEnabled=false
 let picking=-1
 let home=0,away=1,state='menu',time=0,muted=false,audio,seed=44
+try{muted=localStorage.getItem('rbbl.muted')==='true'}catch{}
 let difficulty=1
 function tone(f,d=.08,end=f,type='square',vol=.045){
  if(!audio||muted)return
@@ -947,7 +948,7 @@ try{
  let settings=JSON.parse(localStorage.getItem('rbbl.meter')||'null')
  if(settings?.direction==='horizontal')meterDirection='horizontal'
  if(Number.isInteger(settings?.speed)&&settings.speed>=0&&settings.speed<=2)meterSpeed=settings.speed
- if(settings?.colors?.length===4&&settings.colors.every(v=>/^#[0-9a-f]{6}$/i.test(v))&&settings.colors.join(',')!=='#e34c42,#ff9b35,#f4df55,#46ee92')meterColors=settings.colors
+ if(settings?.colors?.length===4&&settings.colors.every(v=>/^#[0-9a-f]{6}$/i.test(v)))meterColors=settings.colors
 }catch{}
 function saveMeter(){
  try{localStorage.setItem('rbbl.meter',JSON.stringify({direction:meterDirection,colors:meterColors,speed:meterSpeed}))}catch{}
@@ -2442,7 +2443,8 @@ for(let i=0;i<5;i++)$('sub'+i).onclick=()=>{
 $('coachResume').onclick=endTimeout
 
 $('pause').onclick=toggle
-$('sound').onclick=()=>{wake();muted=!muted;band.muted=muted;if(state!=='menu')mix();$('waves').style.display=muted?'none':'';tone(550)}
+$('waves').style.display=muted?'none':''
+$('sound').onclick=()=>{wake();muted=!muted;try{localStorage.setItem('rbbl.muted',String(muted))}catch{};band.muted=muted;if(state!=='menu')mix();$('waves').style.display=muted?'none':'';tone(550)}
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
 $('guide').onclick=instructions
 for(let [id,n] of Object.entries({screen:4,cross:1,back:6,jump:3}))$(id).onpointerdown=()=>action(n)

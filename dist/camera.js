@@ -14,7 +14,7 @@ function refreshCameraLabels(){
 function cycleCamera(){
  const values=['sideline','endline','courtside','behindHigh','behindLow'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
  if(previous==='sideline'&&state==='play'){camTilt=.96;camCo=Math.sqrt(1-.96*.96);camCos=0;camSin=-1;camD=570;camYaw=-Math.PI/2;camX=320;camY=224}
- if(state==='menu'){preferredCamera=cameraMode;try{localStorage.setItem('rbbl.camera',cameraMode)}catch{}}
+ preferredCamera=cameraMode;try{localStorage.setItem('rbbl.camera',cameraMode)}catch{}
  camSign=1;camBlend=0;camPending=0;refreshCameraLabels()
  if(state==='play')say(cameraNames[cameraMode]+' CAMERA',.85)
 }

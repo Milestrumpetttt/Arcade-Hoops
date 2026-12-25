@@ -1,7 +1,7 @@
 teams.push(...schools)
 schools.forEach((a,i)=>styles.push({...styles[i%30],base:a[3],trim:a[2]===a[3]?white:a[2]}))
 const band=new Audio(), shared=[92,134,137,166], tabs=[$('nba'),$('college')], choices=[[0,1],[101,231]]
-let bandTeam=-1,crowd,league=1,bandRotation={}
+let bandTeam=-1,crowd,league=1,preferredLeague=1,bandRotation={}
 let setupArenaKey='',menuSide='',uniformTeam=-1,uniformDefault=0,uniformPart='jersey',uniformPreviewIndex=0,uniformPreviewRoster=[],uniformFace=1
 let bandScene='',bandScenePlay=false,scoreCues=0,bandActive=false
 let favoriteTeam=-1,favoriteDefault=false
@@ -26,7 +26,7 @@ $('favoriteDefault').checked=favoriteDefault
 favoriteSelect.onchange=()=>{favoriteTeam=Number(favoriteSelect.value);saveFavorite();applyTeamTheme(favoriteTeam);if(favoriteDefault)setFavoriteDefault()}
 $('favoriteDefault').onchange=()=>{favoriteTeam=Number(favoriteSelect.value);favoriteDefault=$('favoriteDefault').checked;saveFavorite();if(favoriteDefault)setFavoriteDefault();else applyTeamTheme(home)}
 function setFavoriteDefault(){
- const l=favoriteTeam>=30?1:0;league=l
+ const l=favoriteTeam>=30?1:0;league=l;preferredLeague=l
  if(choices[l][1]===favoriteTeam)choices[l][1]=choices[l][0]===favoriteTeam?(l?30:0):choices[l][0]
  if(choices[l][1]===favoriteTeam)choices[l][1]=l?31:1
  choices[l][0]=favoriteTeam
@@ -71,7 +71,7 @@ function restoreMatchup(){
  }catch{}
 }
 function saveMatchup(){
- try{localStorage.setItem('rbbl.matchups',JSON.stringify({league,choices}))}catch{}
+ try{localStorage.setItem('rbbl.matchups',JSON.stringify({league:preferredLeague,choices}))}catch{}
 }
 function nextBandTrack(i){
  const team=teams[i],own=team[6]||[],rot=bandRotation[i]??={turn:0,school:0,neutral:(i-30+shared.length)%shared.length}
@@ -178,7 +178,8 @@ function menuRefresh(){
  $('notice').textContent=league?(teams[home][6].length?'HOME BAND  /  '+teams[home][6].length+' TRACK'+(teams[home][6].length===1?'':'S'):'SHARED PEP BAND'):'30 TEAMS   /   PRO BASKETBALL'
 }
 function switchLeague(i){
- if(i===1 && !window.arcadeCommunity?.canAccessFull()) i=0
+ if(i===1 && !window.arcadeCommunity?.canAccessFull()){preferredLeague=1;i=0}
+ else if(window.arcadeCommunity?.canAccessFull()) preferredLeague=i
  if(menuSide)closeMenuSide()
  band.pause();bandActive=false;$('listen').textContent='▶ BAND';league=i;[home,away]=choices[i];$('rules').value=i?'ncaa':'nba';menuRefresh()
 }
@@ -215,7 +216,9 @@ $('listen').onclick=()=>{
 tabs.forEach((b,i)=>b.onclick=()=>switchLeague(i))
 $('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=window.arcadeCommunity?.canAccessFull()?$('rules').value:'nba';wake();start()}
 $('how').onclick=()=>{closeMenuSide();instructions()}
-restoreMatchup();if(favoriteDefault&&favoriteTeam>=0)setFavoriteDefault();else switchLeague(league)
+restoreMatchup();preferredLeague=league;if(favoriteDefault&&favoriteTeam>=0)setFavoriteDefault();else switchLeague(league)
+try{const saved=localStorage.getItem('rbbl.difficulty');if(saved!==null&&/^[0-3]$/.test(saved))$('difficulty').selectedIndex=Number(saved)}catch{}
+$('difficulty').addEventListener('change',()=>{try{localStorage.setItem('rbbl.difficulty',String($('difficulty').selectedIndex))}catch{}})
 let page='intro'
 function showPage(next){
  closeMenuSide();page=next

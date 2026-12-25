@@ -59,7 +59,7 @@ function refreshLauncher(){
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }
 async function refreshRole(){
- const epoch=++authEpoch
+ const wasStaff=staff(),epoch=++authEpoch
  try{
   const {data}=await accountClient.auth.getSession(), id=data.session?.user?.id||null
   const info=await api('me')
@@ -70,6 +70,7 @@ async function refreshRole(){
   }
   role=info.role;displayName=info.name
  }catch{if(epoch!==authEpoch)return;role='guest';userId=null;localTest={};displayName='Guest'}
+ if(!wasStaff&&staff()&&typeof state!=='undefined'&&state==='menu'&&typeof preferredLeague!=='undefined'&&typeof switchLeague==='function'&&league!==preferredLeague)switchLeague(preferredLeague)
  refreshLauncher()
  if(isOpen()){el('communityIdentity').textContent='Alpha 0.5 · '+displayName+' · '+roleLabel(role)}
 }
