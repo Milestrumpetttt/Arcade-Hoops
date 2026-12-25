@@ -70,3 +70,29 @@ accountClient.auth.onAuthStateChange((event)=>{
   showPage('accountPage');accountMessage('Choose a new password.')
  }
 })
+
+ // Account form modes
+ let creatingAccount=false
+ function renderAccountForm(){
+  const emailEnabled=!creatingAccount||$('accountEmailOpt').checked
+  $('accountEmailField').hidden=!emailEnabled
+  $('accountPasswordField').hidden=!emailEnabled
+  $('accountUsernameField').hidden=!creatingAccount
+  $('accountEmailOption').hidden=!creatingAccount
+  $('accountEmailOption').style.display=creatingAccount?'block':'none'
+  $('accountSignIn').hidden=creatingAccount
+  $('accountCreateMode').hidden=creatingAccount
+  $('accountSignUp').hidden=!creatingAccount
+  $('accountGuest').hidden=true
+  $('accountForgot').hidden=creatingAccount
+  $('accountSignInMode').hidden=!creatingAccount
+  $('guestNote').hidden=!creatingAccount||emailEnabled
+  $('accountSignUp').textContent=emailEnabled?'CREATE ACCOUNT':'CREATE LOCAL PROFILE'
+  $('accountPassword').autocomplete=creatingAccount?'new-password':'current-password'
+ }
+ $('accountCreateMode').onclick=()=>{creatingAccount=true;$('accountEmailOpt').checked=false;accountMessage('');renderAccountForm()}
+ $('accountSignInMode').onclick=()=>{creatingAccount=false;accountMessage('');renderAccountForm()}
+ $('accountEmailOpt').onchange=renderAccountForm
+ const emailSignup=$('accountSignUp').onclick
+ $('accountSignUp').onclick=()=>creatingAccount&&!$('accountEmailOpt').checked?$('accountGuest').click():emailSignup()
+ renderAccountForm()
