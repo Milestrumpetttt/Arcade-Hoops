@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Arcade Hoops — Test build</title><link rel="icon" href="/arcade-hoops-logo.png"><style>body{margin:0;background:#131923;color:#faf1dd;font:16px system-ui;min-height:100vh;display:grid;place-items:center}main{max-width:440px;padding:32px}img{width:220px;max-width:100%;display:block;margin:0 auto 28px}h1{font-size:22px}p{line-height:1.5}a{color:#ffcf64}</style></head><body><main><img src="/arcade-hoops-logo.png" alt="Arcade Hoops"><h1>TEST BUILD</h1><p id="status" role="status">Checking tester access…</p><p><a href="/" id="back">Return to public game</a></p></main><script src="/supabase-client.js"></script><script>
+(async()=>{const status=document.getElementById('status'),back=document.getElementById('back');
+back.onclick=()=>sessionStorage.setItem('arcadehoops.publicPreview','1');
+try{const client=window.supabase.createClient('https://baheuzpiesrncxxfejhg.supabase.co','sb_publishable_0axOszXJ-UphJmYSZrCbGw_Fklw-A1C',{auth:{persistSession:true,autoRefreshToken:false}});
+const {data}=await client.auth.getSession();const token=data.session?.access_token;
+if(!token){status.textContent='Sign in to an approved tester account in the public game.';back.onclick=()=>sessionStorage.removeItem('arcadehoops.publicPreview');return;}
+const response=await fetch('https://baheuzpiesrncxxfejhg.supabase.co/functions/v1/arcade-test-build',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','apikey':'sb_publishable_0axOszXJ-UphJmYSZrCbGw_Fklw-A1C','Authorization':'Bearer '+token},body:'{}'});
+const result=await response.json();
+if(!response.ok||typeof result.html!=='string'){status.textContent=result.error||'Tester access could not be verified.';return;}
+document.open();document.write(result.html);document.close();
+}catch{status.textContent='Could not load the test build. Please try again.'}})();
+</script></body></html>

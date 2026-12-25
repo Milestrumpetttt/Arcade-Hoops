@@ -55,6 +55,9 @@ function refreshLauncher(){
  document.body.classList.toggle('limited-access',!staff())
  if(!staff() && typeof league!=='undefined' && league!==0 && typeof switchLeague==='function')switchLeague(0)
  if(el('rules')) {el('rules').querySelector('option[value=ncaa]').hidden=!staff(); if(!staff())el('rules').value='nba'} 
+ let testerButton=el('testBuildLink')
+ if(!testerButton){testerButton=button('TEST BUILD  ›',()=>{sessionStorage.removeItem('arcadehoops.publicPreview');location.assign('/tester/')});testerButton.id='testBuildLink';testerButton.hidden=true;el('front').append(testerButton)}
+ testerButton.hidden=!staff()
  const badge=el('accountRank')
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }
@@ -72,6 +75,7 @@ async function refreshRole(){
  }catch{if(epoch!==authEpoch)return;role='guest';userId=null;localTest={};displayName='Guest'}
  if(!wasStaff&&staff()&&typeof state!=='undefined'&&state==='menu'&&typeof preferredLeague!=='undefined'&&typeof switchLeague==='function'&&league!==preferredLeague)switchLeague(preferredLeague)
  refreshLauncher()
+ if(staff()&&userId&&typeof state==='string'&&state==='menu'&&sessionStorage.getItem('arcadehoops.publicPreview')!=='1'&&!location.pathname.startsWith('/tester')){location.replace('/tester/');return}
  if(isOpen()){el('communityIdentity').textContent='Alpha 0.5 · '+displayName+' · '+roleLabel(role)}
 }
 function saveTest(){if(!staff()||!userId)return;try{localStorage.setItem('arcadehoops.test.'+userId,JSON.stringify(localTest))}catch{}}
