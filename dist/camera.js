@@ -367,21 +367,22 @@ function createBowlGpu(){
   vec3 world=origin.xyz+vec3(poseInfo.x*offset.x+origin.w*offset.y,-origin.w*offset.x+poseInfo.x*offset.y,offset.z);
   gl_Position=projectWorld(world);paint=pigment.rgb*cube.w;
  }`)
- const sa=gl.createVertexArray(),sb=gl.createBuffer(),pa=gl.createVertexArray(),unit=gl.createBuffer(),ib=gl.createBuffer()
+ const sa=gl.createVertexArray(),sb=gl.createBuffer(),unit=gl.createBuffer(),index=gl.createBuffer(),ib=gl.createBuffer()
  gl.bindVertexArray(sa);gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12)
- const cube=[]
- function face(a,b,c,d,light){for(const p of [a,b,c,a,c,d])cube.push(...p,light)}
+ const cube=[],indices=[]
+ function face(a,b,c,d,light){const b0=cube.length/4;for(const p of [a,b,c,d])cube.push(...p,light);indices.push(b0,b0+1,b0+2,b0,b0+2,b0+3)}
  const A=[-.5,-.5,-.5],B=[.5,-.5,-.5],C=[.5,.5,-.5],D=[-.5,.5,-.5],E=[-.5,-.5,.5],F=[.5,-.5,.5],G=[.5,.5,.5],H=[-.5,.5,.5]
  face(A,B,F,E,.86);face(D,C,G,H,.93);face(A,D,H,E,.73);face(B,C,G,F,.81);face(E,F,G,H,1);face(A,B,C,D,.68)
- gl.bindVertexArray(pa);gl.bindBuffer(gl.ARRAY_BUFFER,unit);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cube),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
- gl.bindBuffer(gl.ARRAY_BUFFER,ib)
- let off=0;for(const [loc,n] of [[1,4],[2,4],[3,3],[4,3],[5,3],[6,3],[7,4]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,96,off*4);gl.vertexAttribDivisor(loc,1);off+=n}
+ gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,unit);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cube),gl.STATIC_DRAW)
+ // Indexed cube shares each face's vertices, reducing shader work by a third.
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(indices),gl.STATIC_DRAW)
  gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
  const uniforms=p=>Object.fromEntries(['view','angle','action','waveInfo'].map(k=>[k,gl.getUniformLocation(p,k)]))
- return {stage,gl,stands,people,sa,sb,pa,ib,su:uniforms(stands),pu:uniforms(people),source:null,triCount:0,instanceCount:0}
+ return {stage,gl,stands,people,sa,sb,unit,index,ib,su:uniforms(stands),pu:uniforms(people),source:null,triCount:0,groups:[]}
 }
 function prepareGpuBowl(g,bowl){
- const {gl,sb,ib}=g,tri=[],a=teams[home],seatCount=bowl.entries.reduce((n,e)=>n+e.fans.length,0)+bowl.courtside.length,instances=new Float32Array(seatCount*16*24);let cursor=0
+ const {gl,sb,ib}=g,tri=[],a=teams[home],seatCount=bowl.entries.reduce((n,e)=>n+e.fans.length,0)+bowl.courtside.length,instances=new Float32Array(seatCount*25*24);let cursor=0
+ for(const group of g.groups){gl.deleteVertexArray(group.far.vao);gl.deleteVertexArray(group.near.vao)}g.groups=[]
  function quad(points,color){const rgb=gpuRgb(color);for(const i of [0,1,2,0,2,3])tri.push(...points[i],...rgb)}
  function rail(a,b,color){const dx=b[0]-a[0],dy=b[1]-a[1],den=Math.hypot(dx,dy)||1,x=dy/den*.45,y=-dx/den*.45;quad([[a[0]+x,a[1]+y,a[2]+.15],[b[0]+x,b[1]+y,b[2]+.15],[b[0]-x,b[1]-y,b[2]+.15],[a[0]-x,a[1]-y,a[2]+.15]],color)}
  for(const w of bowl.walls)quad(w.face,'#303945')
@@ -391,29 +392,49 @@ function prepareGpuBowl(g,bowl){
   if(e.concourse){rail(e.face[0],e.face[1],a[2]);rail(e.face[3],e.face[2],'#111821')}
   else for(const aisle of e.aisles){quad(aisle,'#62666b');rail(aisle[0],aisle[1],'#989a9b');rail(aisle[3],aisle[2],'#394450')}
  }
- function fan(f){
+ function fan(f,detail){
   const {p,fx,fy,colors}=f,band=f.group==='band',student=f.group==='student',group=student?1:band?2:0,origin=[...p,fx,fy,f.angle,f.row,f.i]
   function part(center,size,up,sizeUp,color,flag=0){instances.set([...origin,...center,...size,...up,...sizeUp,...gpuRgb(color[2]),group+flag],cursor);cursor+=24}
   const fixed=(p,s,col)=>part(p,s,p,s,col,10)
   fixed([0,-2.4,4],[6.1,.8,6.3],colors.chair)
-  fixed([0,-.15,2.7],[6.1,4.7,.7],colors.chair)
+  if(detail)fixed([0,-.15,2.7],[6.1,4.7,.7],colors.chair)
   part([0,.1,6.25],[4.8,2.65,4.85],[0,.1,8.58],[4.8,2.65,4.85],colors.shirt)
   part([0,0,10.46],[3.45,2.5,3.25],[0,0,12.79],[3.45,2.5,3.25],colors.skin)
   part([0,0,11.8],[3.6,2.65,.9],[0,0,14.13],[3.6,2.65,.9],band?colors.shirt:colors.hair)
   for(const d of [-1,1]){
    const x=d*1.35,arm=d*2.8
-   part([x,.55,3.45],[1.95,3.2,1.35],[x,0,3.45],[1.8,1.4,6],colors.pants)
-   part([x,1.85,1.85],[1.5,1.35,2.8],[x,0,1.85],[1.5,1.35,2.8],colors.pants)
-   part([x,2.1,.45],[2.0,2.0,.9],[x,.6,.45],[2.0,2.0,.9],colors.shoes)
+   if(detail){
+    part([x,.55,3.45],[1.95,3.2,1.35],[x,0,3.45],[1.8,1.4,6],colors.pants)
+    part([x,1.85,1.85],[1.5,1.35,2.8],[x,0,1.85],[1.5,1.35,2.8],colors.pants)
+    part([x,2.1,.45],[2.0,2.0,.9],[x,.6,.45],[2.0,2.0,.9],colors.shoes)
+   }else part([x,1.05,2.25],[1.7,2.6,3.45],[x,0,3.25],[1.7,1.5,6.1],colors.pants)
    part([arm,.4,6.2],[1.4,1.5,3.8],[arm,.4,11.5],[1.4,1.5,4.1],colors.skin,20)
   }
-  if(band){fixed([.4,2,7],[3.8,1.3,1.4],colors.brass);fixed([2.2,2.3,7],[1.1,2.1,1.9],colors.brass);fixed([0,0,12.7],[.7,.7,1.5],colors.trim)}
+  if(band&&detail){fixed([.4,2,7],[3.8,1.3,1.4],colors.brass);fixed([2.2,2.3,7],[1.1,2.1,1.9],colors.brass);fixed([0,0,12.7],[.7,.7,1.5],colors.trim)}
  }
- for(const e of bowl.entries)for(const f of e.fans)fan(f)
- for(const f of bowl.courtside)fan(f)
+ // Keep individual 3D models even at the farthest tier. Use fewer boxes
+ // for distant spectators and prepare row-level draw ranges for frustum culling.
+ function group(fans,bounds){
+  if(!fans.length)return
+  const result={bounds}
+  for(const detail of [false,true]){
+   const start=cursor/24
+   for(const f of fans)fan(f,detail)
+   result[detail?'near':'far']={start,count:cursor/24-start,vao:null}
+  }
+  g.groups.push(result)
+ }
+ for(const e of bowl.entries)group(e.fans,e.face)
+ group(bowl.courtside,[[17,119,0],[623,119,0],[623,329,0],[17,329,0]])
  gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(tri),gl.STATIC_DRAW)
  gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,instances.subarray(0,cursor),gl.STATIC_DRAW)
- g.triCount=tri.length/6;g.instanceCount=cursor/24;g.source=bowl
+ for(const group of g.groups)for(const range of [group.far,group.near]){
+  const vao=range.vao=gl.createVertexArray();gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.unit);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.index);gl.bindBuffer(gl.ARRAY_BUFFER,ib)
+  let off=0;for(const [loc,n] of [[1,4],[2,4],[3,3],[4,3],[5,3],[6,3],[7,4]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,96,range.start*96+off*4);gl.vertexAttribDivisor(loc,1);off+=n}
+ }
+ gl.bindVertexArray(null);g.triCount=tri.length/6;g.source=bowl
 }
 function drawGpuBowl(){
  if(bowlGpuFailed)return false
@@ -428,7 +449,15 @@ function drawGpuBowl(){
   gl.useProgram(g.people);setView(g.pu);const waves=crowdWaves()
   gl.uniform4f(g.pu.action,time,crowdBoostUntil,crowdWildUntil,crowdEvent?.at??-1)
   gl.uniform4f(g.pu.waveInfo,crowdEvent?.x??320,waves[0]??-1,waves[1]??-1,0)
-  gl.bindVertexArray(g.pa);gl.drawArraysInstanced(gl.TRIANGLES,0,36,g.instanceCount);gl.bindVertexArray(null)
+  for(const group of g.groups){
+   const pts=group.bounds.map(p=>cameraProject(...p))
+   if(pts.every(p=>p.depth<90))continue
+   // Include the model height, and keep any rows crossing the near plane.
+   if(pts.every(p=>p.depth>115)&&(pts.every(p=>p.x<-36)||pts.every(p=>p.x>676)||pts.every(p=>p.y<-28)||pts.every(p=>p.y>416)))continue
+   const detail=pts.some(p=>p.depth>115&&p.s>1.25),r=detail?group.near:group.far
+   gl.bindVertexArray(r.vao);gl.drawElementsInstanced(gl.TRIANGLES,36,gl.UNSIGNED_BYTE,0,r.count)
+  }
+  gl.bindVertexArray(null)
   c.drawImage(g.stage,0,0,640,360);return true
  }catch(err){console.warn('3D crowd GPU unavailable; using canvas geometry',err);bowlGpuFailed=true;return false}
 }
