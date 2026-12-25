@@ -120,6 +120,7 @@ function renderSettings(){
  if(staff())c.append(row(button('Staff inbox',()=>navigate('inbox')),button('Staff chat',()=>navigate('chat')),button('Test lab',()=>navigate('testing'))))
  if(role==='owner')c.append(button('Manage ranks',()=>navigate('roles')))
  if(typeof autoSwitch!=='undefined')c.append(row(button('Auto switch: '+(autoSwitch?'ON':'OFF'),()=>{changeSwitch();content.replaceChildren();renderSettings()})))
+ if(window.gameReplay)c.append(button('Replays: '+window.gameReplay.label(),()=>{window.gameReplay.cycle();content.replaceChildren();renderSettings()}))
  content.append(c)
 }
 function renderFeedback(){

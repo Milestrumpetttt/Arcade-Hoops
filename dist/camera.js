@@ -1,10 +1,10 @@
 // Arcade Hoops: live basket-facing camera. The simulation stays in its
 // original court coordinates; only rendering and human input are projected.
 let cameraMode='sideline'
-try{const saved=localStorage.getItem('rbbl.camera');if(['sideline','endline','courtside','behindHigh','behindLow'].includes(saved))cameraMode=saved}catch{}
+try{const saved=localStorage.getItem('rbbl.camera');if(['sideline','endline','courtside','behindHigh','behindLow','director'].includes(saved))cameraMode=saved}catch{}
 let preferredCamera=cameraMode
 let camYaw=-Math.PI/2,camTilt=.70,camCos=0,camSin=-1,camCo=Math.sqrt(1-.7*.7)
-const cameraNames={sideline:'SIDELINE',endline:'BROADCAST',courtside:'FLOOR BROADCAST',behindHigh:'BEHIND HIGH',behindLow:'BEHIND LOW'}
+const cameraNames={sideline:'SIDELINE',endline:'BROADCAST',courtside:'FLOOR BROADCAST',behindHigh:'BEHIND HIGH',behindLow:'BEHIND LOW',director:'DIRECTOR'}
 let camBowl=null,camFanAtlas=null,camAtlasTheme='',camSign=1,camX=320,camY=224,camD=420,camBlend=0,camPending=0,camTrackAt=0,camClock=0,camFloors=null,camMatch=-1,perfectRun=0,perfectRunAt=-100
 function perspectiveOn(){return cameraMode!=='sideline'}
 function refreshCameraLabels(){
@@ -12,7 +12,7 @@ function refreshCameraLabels(){
  const b=$('cameraToggle');if(b){b.textContent='CAM';b.title=cameraNames[cameraMode]+' (K to change)';b.setAttribute('aria-label','Change camera: '+cameraNames[cameraMode])}
 }
 function cycleCamera(){
- const values=['sideline','endline','courtside','behindHigh','behindLow'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
+ const values=['sideline','endline','courtside','behindHigh','behindLow','director'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
  if(previous==='sideline'&&state==='play'){camTilt=.96;camCo=Math.sqrt(1-.96*.96);camCos=0;camSin=-1;camD=570;camYaw=-Math.PI/2;camX=320;camY=224}
  preferredCamera=cameraMode;try{localStorage.setItem('rbbl.camera',cameraMode)}catch{}
  camSign=1;camBlend=0;camPending=0;refreshCameraLabels()
@@ -34,10 +34,10 @@ function followCamera(){
  // Keep left and right tied to the court; a broadcast swivel never reverses input.
  const subject=tip?{x:320,y:224}:looseBall||owner||focus||{x:320,y:224}
  const shot=flight?.shot,highlight=lock>0&&lastMade?.dunk
- const behind=cameraMode==='behindHigh'||cameraMode==='behindLow',k=1-Math.exp(-dt*3.7),x=clamp(subject.x,150,490),wantYaw=behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*(cameraMode==='courtside'?.38:.22)
+ const behind=cameraMode==='behindHigh'||cameraMode==='behindLow',k=1-Math.exp(-dt*3.7),x=clamp(subject.x,150,490),directorPhase=Math.floor(time/7)%4,directorYaw=[-1.2,-1.9,.15,Math.PI-.15][directorPhase],wantYaw=cameraMode==='director'?directorYaw:behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*(cameraMode==='courtside'?.38:.22)
  let yawDelta=Math.atan2(Math.sin(wantYaw-camYaw),Math.cos(wantYaw-camYaw));camYaw+=yawDelta*k;camCos=Math.cos(camYaw);camSin=Math.sin(camYaw)
  camTilt+=((cameraMode==='behindLow'?.48:cameraMode==='behindHigh'?.82:cameraMode==='courtside'?.58:.76)+(tip?.04:0)-camTilt)*k;camCo=Math.sqrt(1-camTilt*camTilt)
- camX+=(x-camX)*k;camY+=(224+(subject.y-224)*.23-camY)*k
+ const crowdPan=cameraMode==='director'&&(dead||throwIn||timeoutLeft)&&directorPhase===3;camX+=((crowdPan?280:x)-camX)*k;camY+=((crowdPan?100:224+(subject.y-224)*.23)-camY)*k
  camD+=((cameraMode==='behindLow'?590:cameraMode==='behindHigh'?750:cameraMode==='courtside'?510:650)+(tip?45:0)-(highlight?40:shot?18:0)-camD)*k
  camSign=1;camBlend=0
 }
@@ -111,31 +111,31 @@ function prepareMatchArena(){buildCamBowl();buildCamFanAtlas();prepareCameraFloo
 // Build a small sprite atlas once, so a tightly packed bowl can be rendered
 // with one draw call per person rather than hundreds of individual limbs.
 function buildCamFanAtlas(){
- const old=c,t=document.createElement('canvas');t.width=24*30;t.height=34*6
+ const old=c,t=document.createElement('canvas');t.width=24*60;t.height=34*6
  const g=t.getContext('2d');g.imageSmoothingEnabled=false
  try{c=g
-  for(let n=0;n<30;n++){
-   const x=n*24+12
-   crowdPerson(x,31,teams[home],n,true,'down')
-   crowdPerson(x,65,teams[home],n,true,'right')
-   crowdChair(x,99);standingFan({x,y:99,i:n,group:'fan'},0,true)
-   bandFan({x,y:133,i:n,row:0,group:'band'},false)
-   crowdPerson(x,167,teams[home],n,true,'up')
-   crowdChair(x,201);standingFan({x,y:201,i:n,group:'fan'},0,false)
+  for(let n=0;n<60;n++){
+   const x=n*24+12,i=n%30,isAway=n>=30,team=teams[isAway?away:home]
+   crowdPerson(x,31,team,i,true,'down')
+   crowdPerson(x,65,team,i,true,'right')
+   crowdChair(x,99);standingFan({x,y:99,i,group:'fan',away:isAway},0,true)
+   bandFan({x,y:133,i,row:0,group:'band'},false)
+   crowdPerson(x,167,team,i,true,'up')
+   crowdChair(x,201);standingFan({x,y:201,i,group:'fan',away:isAway},0,false)
   }
  }finally{c=old}
- camFanAtlas=t;camAtlasTheme=home+':'+crowdTheme
+ camFanAtlas=t;camAtlasTheme=home+':'+away+':'+crowdTheme
 }
 function camFan(f,waves){
  const p=cameraProject(...f.p);if(p.depth<115||p.x<-25||p.x>665||p.y<-22||p.y>390)return
- const s=clamp(p.s*.95,.24,1.55),i=f.i,n=i%30,bandGroup=f.group==='band',student=f.group==='student'
+ const s=clamp(p.s*1.04,.30,1.55),i=f.i,n=i%30+(f.group==='away'?30:0),bandGroup=f.group==='band',student=f.group==='student'
  const surge=crowdEvent?time-crowdEvent.at-Math.abs(f.p[0]-crowdEvent.x)/270-f.row*.055:-1
  const wave=waveDistance(waves,f.p[0],f.p[1])<.28,local=time*(time<crowdBoostUntil?6:2.5)+i*.27
  const standing=!bandGroup&&(student||wave||surge>=0&&surge<5.2&&i%5!==0||time<crowdBoostUntil&&Math.sin(local)>.65)
  const lateral=(320-f.p[0])*(-camSin)+(224-f.p[1])*camCos,forward=(320-f.p[0])*camCos+(224-f.p[1])*camSin
  const which=bandGroup?3:standing?(wave||surge>=0&&surge<5.2?2:5):Math.abs(lateral)>Math.abs(forward)*.7?1:forward>0?4:0
  const jump=bandGroup&&typeof bandActive!=='undefined'&&bandActive?Math.sin(local*2)*s*1.4:standing&&(wave||time<crowdWildUntil)?Math.max(0,Math.sin(local*1.9))*s*4:0
- const w=Math.max(5,24*s),h=Math.max(7,34*s)
+ const w=Math.max(7,24*s),h=Math.max(10,34*s)
  if(lateral<0&&which===1){c.save();c.translate(p.x,p.y-jump);c.scale(-1,1);c.drawImage(camFanAtlas,n*24,which*34,24,34,-w/2,-31*s,w,h);c.restore()}
  else c.drawImage(camFanAtlas,n*24,which*34,24,34,p.x-w/2,p.y-31*s-jump,w,h)
 }
@@ -163,7 +163,8 @@ function buildCamBowl(){
      const p=mix(mix(P,R,.64),mix(Q,S,.64),(seat+.5)/count)
      // College band sits in one lower-bowl block, student section alongside.
      // NBA games never render either special section.
-     const group=arenaFanGroup(profile,row,j,n,sections)
+     let group=arenaFanGroup(profile,row,j,n,sections)
+     if(group==='fan'&&awayFanSeat(j,n,row,seat))group='away'
      fans.push({p,i:(row*83+j*47+n*19+seat*7)%210,row,side:j===0?-1:j===4?1:0,group})
     }
    }
@@ -202,7 +203,7 @@ function camArena(){
  const a=teams[home],far=camSign,base=far===1?640:0,v=currentVenue()
  box(0,0,640,360,'#141b26')
  if(!camBowl)buildCamBowl()
- if(!camFanAtlas||camAtlasTheme!==home+':'+crowdTheme)buildCamFanAtlas()
+ if(!camFanAtlas||camAtlasTheme!==home+':'+away+':'+crowdTheme)buildCamFanAtlas()
  // Bowl exterior, tiers, continuous steps and integrated stair aisles.
  for(const w of camBowl.walls)if(cameraVisibleSegment(w.j))camPolygon(w.face,'#303945','#202833')
  const entries=camBowl.entries.filter(e=>e.face.some(p=>cameraDepth(...p)>110)).sort((a,b)=>cameraDepth(...b.mid)-cameraDepth(...a.mid))
@@ -262,7 +263,7 @@ function camHoop(t){
  camPolygon([[h.x+d*13,198,63],[h.x+d*13,250,63],[h.x+d*13,250,98],[h.x+d*13,198,98]],'#e1e5ea','#141c2a')
  camPolygon([[h.x+d*12,213,70],[h.x+d*12,235,70],[h.x+d*12,235,86],[h.x+d*12,213,86]],'#cbdce3','#4b5968')
  const s=rimP.s,age=time-netSwish[t],swing=age>=0&&age<.65?Math.sin(age*26)*3*(1-age/.65):0,stretch=age>=0&&age<.35?Math.sin(age/.35*Math.PI)*5:0
- for(let n=-10;n<=10;n+=5){line(rimP.x+n*s,rimP.y+2*s,rimP.x+(n*.5+swing)*s,rimP.y+(12+stretch)*s,'#eef5ef',1);line(rimP.x+n*s,rimP.y+2*s,rimP.x+(-n*.5+swing)*s,rimP.y+(12+stretch)*s,'#eef5ef',1)}
+ drawPixelNet(rimP.x,rimP.y+2*s,s,swing,stretch)
  const ring=[]
  for(let i=0;i<=24;i++){const a=i*Math.PI*2/24;ring.push(cameraProject(h.x+10*Math.cos(a),224+10*Math.sin(a),60))}
  for(let i=1;i<ring.length;i++)line(ring[i-1].x,ring[i-1].y,ring[i].x,ring[i].y,'#e96225',Math.max(1,2*s))
