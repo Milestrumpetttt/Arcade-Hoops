@@ -800,14 +800,17 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
 <section id="accountPage" class="stack" hidden aria-labelledby="accountHeading">
 <h2 id="accountHeading">ACCOUNT</h2>
 <div id="accountSignedOut">
- <label for="accountEmail">EMAIL</label><input id="accountEmail" type="email" autocomplete="email" maxlength="254">
- <label for="accountPassword">PASSWORD</label><input id="accountPassword" type="password" autocomplete="current-password" minlength="8">
- <label for="accountUsername">USERNAME <small>(FOR NEW ACCOUNTS)</small></label><input id="accountUsername" type="text" autocomplete="nickname" minlength="3" maxlength="20">
+ <div id="accountEmailField"><label for="accountEmail">EMAIL</label><input id="accountEmail" type="email" autocomplete="email" maxlength="254"></div>
+ <div id="accountPasswordField"><label for="accountPassword">PASSWORD</label><input id="accountPassword" type="password" autocomplete="current-password" minlength="8"></div>
+ <div id="accountUsernameField" hidden><label for="accountUsername">USERNAME</label><input id="accountUsername" type="text" autocomplete="nickname" minlength="3" maxlength="20"></div>
+ <label id="accountEmailOption" hidden style="display:none"><input id="accountEmailOpt" type="checkbox" style="width:auto"> Add email</label>
  <button id="accountSignIn" type="button">SIGN IN</button>
- <button id="accountSignUp" type="button">CREATE ACCOUNT</button>
- <button id="accountGuest" type="button">CONTINUE WITHOUT EMAIL</button>
- <p>Guest profiles are saved on this device only. Use email for an account you can recover.</p>
+ <button id="accountCreateMode" type="button">CREATE ACCOUNT</button>
+ <button id="accountSignUp" type="button" hidden>CREATE ACCOUNT</button>
+ <button id="accountGuest" type="button" hidden>CONTINUE WITHOUT EMAIL</button>
+ <p id="guestNote" hidden>Without email, your profile is saved on this device only.</p>
  <button id="accountForgot" type="button">RESET PASSWORD</button>
+ <button id="accountSignInMode" type="button" hidden>BACK TO SIGN IN</button>
 </div>
 <div id="accountRecovery" hidden><label for="accountNewPassword">NEW PASSWORD</label><input id="accountNewPassword" type="password" minlength="8" autocomplete="new-password"><button id="accountSetPassword">UPDATE PASSWORD</button></div>
 <div id="accountSignedIn" hidden><p id="accountWelcome"></p><label for="profileUsername">USERNAME</label><input id="profileUsername" maxlength="20" autocomplete="nickname"><button id="profileSave">SAVE USERNAME</button><button id="accountSignOut">SIGN OUT</button></div>
