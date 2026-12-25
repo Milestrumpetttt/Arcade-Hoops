@@ -23,7 +23,12 @@ function resetCamera(){
  camSign=1;camYaw=-Math.PI/2;camTilt=.70;camCos=0;camSin=-1;camCo=Math.sqrt(1-.7*.7);camX=320;camY=224;camD=620;camBlend=camPending=0;camTrackAt=time;camClock=time;camFloors=null;camMatch=-1;camBowl=null;camFanAtlas=null;camAtlasTheme='';perfectRun=0;perfectRunAt=-100
 }
 function resetMenuCamera(){cameraMode=preferredCamera;refreshCameraLabels()}
-function cameraInput(x,y){return [x,y]}
+function cameraInput(x,y){
+ // Behind views use screen-relative movement, including during camera swivels.
+ // Broadcast and 2D views keep their existing court-relative controls.
+ if(cameraMode!=='behindHigh'&&cameraMode!=='behindLow')return [x,y]
+ return [-camSin*x-camCos*y, camCos*x-camSin*y]
+}
 function followCamera(){
  const dt=clamp(time-camClock,1/120,.1);camClock=time
  // Keep left and right tied to the court; a broadcast swivel never reverses input.
