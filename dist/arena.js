@@ -34,12 +34,31 @@ function setFavoriteDefault(){
 }
 const ballStyles=['CLASSIC','VERTICAL','CROSS','V PANELS','DIAMOND']
 const ballColors=['CLASSIC ORANGE','DEEP ORANGE','AMBER','DARK LEATHER','COPPER','BROWN','RUST','GOLDEN','WALNUT','TAN']
-for(const id of ['ballSetting','ballLobby']){
- const el=$(id)
- for(let i=0;i<50;i++){const opt=document.createElement('option');opt.value=String(i);opt.textContent=ballColors[Math.floor(i/5)]+' / '+ballStyles[i%5];el.append(opt)}
- el.value=String(ballPattern)
- el.onchange=()=>{ballPattern=Number(el.value);try{localStorage.setItem('rbbl.ballPattern',String(ballPattern))}catch{};for(const other of ['ballSetting','ballLobby'])$(other).value=String(ballPattern)}
+const ballPickers=['ballSetting','ballLobby'].map(id=>$(id))
+function syncBallPickers(){
+ const name=ballColors[Math.floor(ballPattern/5)]+' / '+ballStyles[ballPattern%5]
+ for(const picker of ballPickers){
+  picker.querySelector('.ball-selected-name').textContent=name
+  picker.querySelectorAll('.ball-grid button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===ballPattern)))
+ }
 }
+function makeBallPreview(index){
+ const preview=document.createElement('canvas');preview.width=48;preview.height=48;preview.setAttribute('aria-hidden','true')
+ const previousContext=c,previousPattern=ballPattern
+ try{c=preview.getContext('2d');c.imageSmoothingEnabled=false;ballPattern=index;ball(24,23,17)}finally{c=previousContext;ballPattern=previousPattern}
+ return preview
+}
+for(const picker of ballPickers){
+ const grid=picker.querySelector('.ball-grid')
+ for(let i=0;i<50;i++){
+  const name=ballColors[Math.floor(i/5)]+' / '+ballStyles[i%5],option=document.createElement('button')
+  option.type='button';option.setAttribute('aria-label',name);option.title=name;option.append(makeBallPreview(i))
+  option.addEventListener('click',()=>{ballPattern=i;try{localStorage.setItem('rbbl.ballPattern',String(i))}catch{};syncBallPickers()})
+  grid.append(option)
+ }
+}
+syncBallPickers()
+
 function restoreMatchup(){
  try{
   const saved=JSON.parse(localStorage.getItem('rbbl.matchups')||'null')

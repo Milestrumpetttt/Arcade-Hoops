@@ -782,6 +782,16 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
 #accountPage #accountSignedOut button,#accountPage #accountSignedIn button{width:100%;height:auto;min-height:38px;margin-top:7px;font-size:14px}
 #accountPage p{font:14px/1.4 Arial,sans-serif;background:#101b2be8;padding:8px}
 #accountPage small{font:10px Arial,sans-serif}
+
+#lobby .ball-picker{display:block;min-width:0;text-align:left;background:#14253d;border:2px solid #7d92a4;padding:8px;color:#fff}
+#lobby .ball-picker summary{cursor:pointer;font:14px ArcadeHardwood,monospace;list-style:none}
+#lobby .ball-picker summary::after{content:' ▾';float:right}
+#lobby .ball-selected-name{display:block;color:#ced6df;font:11px Arial,sans-serif;margin-top:4px}
+#lobby .ball-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-height:260px;overflow-y:auto;margin-top:8px;padding:2px}
+#lobby .ball-grid button{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:auto;aspect-ratio:1;padding:3px;margin:0;background:#263c50;border:2px solid #657788;box-shadow:none}
+#lobby .ball-grid button[aria-pressed=true]{border-color:var(--team-accent,#ffd168);background:#46586a;outline:2px solid var(--team-accent,#ffd168);outline-offset:-3px}
+#lobby .ball-grid button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#lobby .ball-grid canvas{width:min(100%,48px);height:auto;image-rendering:pixelated}
 </style>
 <main><canvas width=640 height=360 aria-label="Arcade Hoops"></canvas>
 <section id="lobby" class="intro">
@@ -827,7 +837,7 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
 <label class="favorite-label" for="favoriteTeam">FAVORITE TEAM</label>
 <select id="favoriteTeam" aria-label="Favorite team"></select>
 <label class="favorite-check"><input id="favoriteDefault" type="checkbox"> SET AS DEFAULT</label>
-<button id="cameraSetting">CAMERA: SIDELINE</button><label class="ball-setting" for="ballSetting">BASKETBALL<select id="ballSetting" aria-label="Basketball pattern"></select></label>
+<button id="cameraSetting">CAMERA: SIDELINE</button><details class="ball-setting ball-picker" id="ballSetting"><summary>BASKETBALL <span class="ball-selected-name"></span></summary><div class="ball-grid" role="group" aria-label="Basketball patterns"></div></details>
 <button id="meterSettings">SHOT METER <span>›</span></button>
 <button id="keysBtn">CONTROLS <span>›</span></button>
 <button id="return">‹ BACK</button>
@@ -852,7 +862,7 @@ body:has(#lobby.setup-screen:not([hidden])) main{width:100vw;height:100dvh;max-w
  </section>
  <section class="setup-options"><div class="versus-mark">VS</div><div id="venueName"></div>
   <div class="match-options"><label for="rules">GAME RULES<select id="rules" aria-label="Game rules"><option value="nba" selected>NBA</option><option value="ncaa">NCAA</option></select></label><label for="difficulty">DIFFICULTY<select id="difficulty" aria-label="Difficulty"><option>ROOKIE</option><option selected>HOOPER</option><option>PROFESSIONAL</option><option>KING OF THE COURT</option></select></label></div>
-  <button id="cameraLobby">CAMERA: SIDELINE</button><label class="ball-setting" for="ballLobby">BASKETBALL<select id="ballLobby" aria-label="Game basketball pattern"></select></label>
+  <button id="cameraLobby">CAMERA: SIDELINE</button><details class="ball-setting ball-picker" id="ballLobby"><summary>BASKETBALL <span class="ball-selected-name"></span></summary><div class="ball-grid" role="group" aria-label="Game basketball patterns"></div></details>
  </section>
  <section class="match-team away-team" id="awayCard"><div class="team-role"><span>AWAY</span><b>CPU</b></div>
   <div class="player-stage"><img id="awayWatermark" alt=""><canvas id="awayPreview" width="288" height="252" aria-label="Away team uniform and starting player"></canvas><div class="starter-label" id="awayStarter"></div></div>
