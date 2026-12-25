@@ -1,19 +1,19 @@
 // Arcade Hoops: live basket-facing camera. The simulation stays in its
 // original court coordinates; only rendering and human input are projected.
 let cameraMode='sideline'
-try{const saved=localStorage.getItem('rbbl.camera');if(['sideline','endline','courtside','behindHigh','behindLow','director'].includes(saved))cameraMode=saved}catch{}
+try{const saved=localStorage.getItem('rbbl.camera');if(['sideline','endline','broadcastHigh','broadcastBaseline','courtside','behindHigh','behindLow','director','drone'].includes(saved))cameraMode=saved}catch{}
 let preferredCamera=cameraMode
 let camTargetZ=0,directorView='wide',directorNext=0,directorPossession=-1,directorCrowd=null,directorCrowdStart=-1,camMoveBasis=null
 let camYaw=-Math.PI/2,camTilt=.70,camCos=0,camSin=-1,camCo=Math.sqrt(1-.7*.7)
-const cameraNames={sideline:'SIDELINE',endline:'BROADCAST',courtside:'FLOOR BROADCAST',behindHigh:'BEHIND HIGH',behindLow:'BEHIND LOW',director:'DIRECTOR'}
+const cameraNames={sideline:'SIDELINE',endline:'BROADCAST',broadcastHigh:'HIGH BROADCAST',broadcastBaseline:'BASELINE BROADCAST',courtside:'FLOOR BROADCAST',behindHigh:'BEHIND HIGH',behindLow:'BEHIND LOW',director:'DIRECTOR',drone:'DRONE CAM'}
 let camBowl=null,camBowlKey='',camSign=1,camX=320,camY=224,camD=420,camBlend=0,camPending=0,camTrackAt=0,camClock=0,camFloors=null,camMatch=-1,perfectRun=0,perfectRunAt=-100
 function perspectiveOn(){return cameraMode!=='sideline'}
 function refreshCameraLabels(){
  for(const id of ['cameraSetting','cameraLobby']){const e=$(id);if(e)e.textContent='CAMERA: '+cameraNames[cameraMode]}
- const b=$('cameraToggle');if(b){b.textContent='CAM';b.title=cameraNames[cameraMode]+' (K to change)';b.setAttribute('aria-label','Change camera: '+cameraNames[cameraMode])}
+ const b=$('cameraToggle');if(b){b.textContent=cameraNames[cameraMode];b.title=cameraNames[cameraMode]+' (K to change)';b.setAttribute('aria-label','Change camera: '+cameraNames[cameraMode])}
 }
 function cycleCamera(){
- const values=['sideline','endline','courtside','behindHigh','behindLow','director'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
+ const values=['sideline','endline','broadcastHigh','broadcastBaseline','courtside','behindHigh','behindLow','director','drone'],previous=cameraMode;cameraMode=values[(values.indexOf(cameraMode)+1)%values.length]
  if(previous==='sideline'&&state==='play'){camTilt=.96;camCo=Math.sqrt(1-.96*.96);camCos=0;camSin=-1;camD=570;camYaw=-Math.PI/2;camX=320;camY=224}
  preferredCamera=cameraMode;try{localStorage.setItem('rbbl.camera',cameraMode)}catch{}
  camSign=1;camBlend=0;camPending=0;camMoveBasis=null;directorNext=0;directorCrowd=null;refreshCameraLabels()
@@ -34,11 +34,11 @@ function cameraInput(x,y){
 }
 const directorAngles={
  wide:{yaw:-Math.PI/2,tilt:.84,distance:790},
- sideline:{yaw:-Math.PI/2,tilt:.73,distance:660},
+ sideline:{yaw:-Math.PI/2,tilt:.75,distance:505},
  wing:{yaw:-1.10,tilt:.73,distance:645},
  baseline:{yaw:-2.03,tilt:.69,distance:650},
- drive:{yaw:-1.32,tilt:.70,distance:560},
- shot:{yaw:-1.72,tilt:.77,distance:680}
+ drive:{yaw:-1.32,tilt:.62,distance:430},
+ shot:{yaw:-1.96,tilt:.62,distance:455}
 }
 function directorTarget(subject){
  const possession=owner?.t??0,sign=possession?-1:1
@@ -55,36 +55,33 @@ function directorTarget(subject){
    return {yaw:-1.57,tilt:.61,distance:340,x:directorCrowd[0],y:directorCrowd[1],z:directorCrowd[2]+19}
   }
  }else{directorCrowd=null;directorCrowdStart=-1}
- const live=!(tip||dead||throwIn||timeoutLeft||injuryLeft||free)
- const distanceToHoop=owner?dist(owner,rim(possession)):200
  const isFinish=flight?.shot&&(flight.dunk||flight.layup)
- let desired=tip||timeoutLeft||injuryLeft?'wide':free?'sideline':isFinish?'drive':flight?.shot?'shot':distanceToHoop<95&&live?'drive':null
- if(possession!==directorPossession){directorPossession=possession;directorNext=time+2.5;directorView='wide'}
- if(!desired){
-  if(time>=directorNext||!directorAngles[directorView]){
-   const sequence=['sideline','wing','baseline','wide'],i=sequence.indexOf(directorView)
-   directorView=sequence[(i+1)%sequence.length];directorNext=time+5.5
-  }
-  desired=directorView
- }else if(desired!==directorView&&time>=directorNext-.8){directorView=desired;directorNext=time+2.0}
+ if(flight?.shot&&flight.directorClose===undefined)flight.directorClose=!!isFinish||(Math.floor(time*10)+score[0]+score[1])%3===0
+ const desired=tip||timeoutLeft||injuryLeft?'wide':flight?.shot&&flight.directorClose?(isFinish?'drive':'shot'):'sideline'
+ directorView=desired;directorPossession=possession
  const a=directorAngles[desired]||directorAngles.wide
  // Keep all live angles looking from the same sideline so court-relative
  // controls remain consistent. Replays are free to move behind the basket.
- let x=clamp(subject.x,138,502),y=224+(subject.y-224)*.18,z=0
- if(flight?.shot){const h=rim(flight.p.t);x=clamp(flight.x*.43+h.x*.57,146,494)}
+ let x=clamp(subject.x,124,516),y=224+(subject.y-224)*.30,z=0;if(desired==='drive'){x=clamp(subject.x*.70+rim(possession).x*.30,90,550);z=18}
+ if(flight?.shot&&flight.directorClose){const h=rim(flight.p.t);x=clamp(flight.x*.22+h.x*.78,83,557);z=24}
  else if(throwIn||free)x=clamp(subject.x,150,490)
  if(tip){x=320;y=224}
- const yaw=desired==='drive'?-Math.PI/2+sign*.30:desired==='wing'||desired==='baseline'?-Math.PI/2+(a.yaw+Math.PI/2)*sign:a.yaw
+ const yaw=desired==='sideline'?-Math.PI/2+(x-320)/340*.24:desired==='drive'?-Math.PI/2+sign*.30:desired==='wing'||desired==='baseline'?-Math.PI/2+(a.yaw+Math.PI/2)*sign:a.yaw
  return {yaw,tilt:a.tilt,distance:a.distance,x,y,z}
 }
 function followCamera(){
  const dt=clamp(time-camClock,1/120,.1);camClock=time
  const subject=tip?{x:320,y:224}:looseBall||owner||focus||{x:320,y:224}
- const x=clamp(subject.x,150,490),behind=cameraMode==='behindHigh'||cameraMode==='behindLow'
- const normal={yaw:behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*(cameraMode==='courtside'?.38:.22),
- tilt:cameraMode==='behindLow'?.48:cameraMode==='behindHigh'?.82:cameraMode==='courtside'?.58:.76,
- distance:cameraMode==='behindLow'?590:cameraMode==='behindHigh'?750:cameraMode==='courtside'?510:650,x,y:224+(subject.y-224)*.23,z:0}
- const target=cameraMode==='director'?directorTarget(subject):normal
+ const x=clamp(subject.x,124,516),behind=cameraMode==='behindHigh'||cameraMode==='behindLow'
+ const sideAngle=cameraMode==='broadcastBaseline'?.68:cameraMode==='courtside'?.40:.24
+ const normal={yaw:behind?(owner?.t?Math.PI:0):-Math.PI/2+(x-320)/340*sideAngle,
+ tilt:cameraMode==='behindLow'?.48:cameraMode==='behindHigh'?.82:cameraMode==='courtside'?.52:cameraMode==='broadcastHigh'?.88:cameraMode==='broadcastBaseline'?.65:.75,
+ distance:cameraMode==='behindLow'?590:cameraMode==='behindHigh'?750:cameraMode==='courtside'?470:cameraMode==='broadcastHigh'?675:cameraMode==='broadcastBaseline'?515:505,
+ x:tip?320:x,y:224+(subject.y-224)*.30,z:0}
+ if(tip&&cameraMode==='endline')normal.distance=645
+ const drone=cameraMode==='drone',attack=owner?.t?-1:1,orbit=Math.sin(time*.33)*.62
+ const droneTarget={yaw:(attack===1?0:Math.PI)-attack*(.62+orbit),tilt:flight?.shot ? .63 :.49+Math.sin(time*.43)*.06,distance:tip?665:flight?.shot?470:395+42*Math.sin(time*.30),x:tip?320:clamp(subject.x+attack*25,88,552),y:tip?224:subject.y*.55+224*.45,z:tip?0:28}
+ const target=cameraMode==='director'?directorTarget(subject):drone?droneTarget:normal
  const k=1-Math.exp(-dt*(cameraMode==='director'?2.8:3.7))
  const dyaw=Math.atan2(Math.sin(target.yaw-camYaw),Math.cos(target.yaw-camYaw))
  camYaw+=dyaw*k;camCos=Math.cos(camYaw);camSin=Math.sin(camYaw)
@@ -93,15 +90,38 @@ function followCamera(){
  camD+=(target.distance+(tip?36:0)-(cameraMode!=='director'&&flight?.shot?18:0)-camD)*k
  camSign=1;camBlend=0
 }
+// The requested framing is a virtual lens target. Place the actual optical
+// center inside the arena envelope, then compensate with the lens instead of
+// pushing the camera through the ceiling or outside the walls.
+let camRenderD=420,camRenderTilt=.70,camRenderCo=Math.sqrt(1-.7*.7),camLens=500,camEye=[320,224,0]
+function fitInteriorCamera(){
+ const roof=camBowl?.roof||[],dx=-camCos,dy=-camSin
+ let boundary=Infinity
+ for(const section of roof){
+  const A=section.A,B=section.B,ex=B[0]-A[0],ey=B[1]-A[1],den=dx*ey-dy*ex
+  if(Math.abs(den)<1e-6)continue
+  const ax=A[0]-camX,ay=A[1]-camY,t=(ax*ey-ay*ex)/den,u=(ax*dy-ay*dx)/den
+  if(t>=0&&u>=0&&u<=1)boundary=Math.min(boundary,t)
+ }
+ const ceiling=roof.length?Math.min(...roof.map(r=>r.A[2])):310
+ // Keep the eye over the inner seats, with a clearance from the back wall
+ // and roof beams. Lower the tilt in compact gyms instead of clipping seats.
+ const maxH=Number.isFinite(boundary)?Math.max(45,boundary*.78):400
+ const maxV=Math.max(28,ceiling-camTargetZ-24)
+ const h=Math.max(12,Math.min(camD*camCo,maxH)),v=Math.max(14,Math.min(camD*camTilt,maxV))
+ camRenderD=Math.hypot(h,v);camRenderTilt=v/camRenderD;camRenderCo=h/camRenderD
+ camLens=500*camRenderD/Math.max(130,camD)
+ camEye=[camX+dx*h,camY+dy*h,camTargetZ+v]
+}
 function cameraDepth(x,y,z=0){
  const v=(x-camX)*camCos+(y-camY)*camSin
- return camD+v*camCo-(z-camTargetZ)*camTilt
+ return camRenderD+v*camRenderCo-(z-camTargetZ)*camRenderTilt
 }
 function cameraProject(x,y,z=0){
- const v=(x-camX)*camCos+(y-camY)*camSin,co=camCo
- const depth=cameraDepth(x,y,z),s=500/Math.max(108,depth)
+ const v=(x-camX)*camCos+(y-camY)*camSin,co=camRenderCo
+ const depth=cameraDepth(x,y,z),s=camLens/Math.max(64,depth)
  const u=(y-camY)*camCos-(x-camX)*camSin
- return {x:320+u*1.14*s,y:203+(-v*camTilt-(z-camTargetZ)*co)*s,s,depth}
+ return {x:320+u*1.14*s,y:203+(-v*camRenderTilt-(z-camTargetZ)*co)*s,s,depth}
 }
 function camPolygon(points,color,outline){
  const depth=p=>cameraDepth(...p)
@@ -109,9 +129,9 @@ function camPolygon(points,color,outline){
  // across the entire picture.
  const clipped=[]
  for(let i=0;i<points.length;i++){
-  const p=points[i],q=points[(i+1)%points.length],d=depth(p),e=depth(q),inside=d>=110,next=e>=110
+  const p=points[i],q=points[(i+1)%points.length],d=depth(p),e=depth(q),inside=d>=64,next=e>=64
   if(inside)clipped.push(p)
-  if(inside!==next){const k=(110-d)/(e-d);clipped.push(p.map((v,j)=>v+(q[j]-v)*k))}
+  if(inside!==next){const k=(64-d)/(e-d);clipped.push(p.map((v,j)=>v+(q[j]-v)*k))}
  }
  if(clipped.length<3)return
  const q=clipped.map(p=>cameraProject(...p))
@@ -120,8 +140,11 @@ function camPolygon(points,color,outline){
  if(outline){c.strokeStyle=outline;c.lineWidth=1;c.stroke()}
 }
 function camLine(a,b,color,w=1){
+ let d=cameraDepth(...a),e=cameraDepth(...b)
+ if(d<64&&e<64)return
+ if(d<64){const k=(64-d)/(e-d);a=a.map((x,i)=>x+(b[i]-x)*k)}
+ else if(e<64){const k=(64-e)/(d-e);b=b.map((x,i)=>x+(a[i]-x)*k)}
  const p=cameraProject(...a),q=cameraProject(...b)
- if(p.depth<90&&q.depth<90)return
  line(p.x,p.y,q.x,q.y,color,w)
 }
 function prepareCameraFloor(){
@@ -142,7 +165,7 @@ function camFloor(){
  // Tessellate the original hardwood into textured triangles so the court
  // swivels as a 3D plane rather than stretching an endline screenshot.
  function tri(A,B,C,p,q,r){
-  if(Math.min(p.depth,q.depth,r.depth)<112)return
+  if(Math.min(p.depth,q.depth,r.depth)<65)return
   if(Math.max(p.x,q.x,r.x)<0||Math.min(p.x,q.x,r.x)>640||Math.max(p.y,q.y,r.y)<0||Math.min(p.y,q.y,r.y)>360)return
   const ux=B[0]-A[0],uy=B[1]-A[1],vx=C[0]-A[0],vy=C[1]-A[1],det=ux*vy-uy*vx
   const a=((q.x-p.x)*vy-(r.x-p.x)*uy)/det,b=((q.y-p.y)*vy-(r.y-p.y)*uy)/det,cc=((r.x-p.x)*ux-(q.x-p.x)*vx)/det,d=((r.y-p.y)*ux-(q.y-p.y)*vx)/det
@@ -171,7 +194,7 @@ function fanPaint(color){
 function fanAppearance(i,group){
  const band=group==='band',skin=['#b97550','#e5ad82','#794a37','#efc298','#a26147'][i%5],
  hair=['#302621','#241f25','#634734','#a7774a','#3f2d24'][i%5]
- return {shirt:fanPaint(band?teams[home][3]:fanColor(teams[group==='away'?away:home],i)),
+ return {shirt:fanPaint(band?studentShirt():group==='student'?studentShirt():fanColor(teams[group==='away'?away:home],i)),
  skin:fanPaint(skin),hair:fanPaint(hair),pants:fanPaint(['#27313d','#3b4755','#46515d','#25303e'][i%4]),
  shoes:fanPaint(['#d9d4c7','#2c333a','#686e72','#292d35','#ada79a'][i%5]),
  chair:fanPaint(['#283340','#35414d','#404a56'][i%3]),brass:fanPaint('#d9aa4d'),trim:fanPaint(teams[home][2])}
@@ -237,8 +260,8 @@ function camFan(f,waves,batches){
   if(band){part(3,-.65,.65,1.35,1.55,hip+.35,chest-.2,colors.trim);part(3,-.2,2.9,1.4,2.6,chest-2.1,chest-.95,colors.brass);part(3,2.0,3.0,1.0,3.1,chest-2.4,chest-.65,colors.brass)}
  }
  part(4,-1.72,1.72,-1.24,1.24,head,head+3.25,colors.skin)
- part(4,-1.8,1.8,-1.32,1.32,head+2.65,head+3.55,band?colors.shirt:colors.hair)
- if(band)part(4,-.35,.35,-.35,.35,head+3.55,head+4.7,colors.trim)
+ part(4,-1.8,1.8,-1.32,1.32,head+2.65,head+3.55,colors.hair)
+ if(student)part(2,-.65,.65,1.35,1.55,hip+1.8,hip+3.4,fanPaint(arenaInk(studentShirt())))
  if(close&&front){
   // Small individually projected eyes, and the front of the home jersey.
   const A=point(-.95,1.25,head+1.8),B=point(-.48,1.25,head+1.8),D=point(-.48,1.25,head+1.45),E=point(-.95,1.25,head+1.45)
@@ -252,41 +275,59 @@ function drawFanRow(fans,waves){
  for(const batch of batches)flushFanFaces(batch)
 }
 function buildCamBowl(){
- const profile=arenaProfile(),{rows,md}=profile,ring=arenaRing
+ const profile=arenaProfile(),{rows,md}=profile,ring=(r,z,w,wz)=>arenaRing(r,z,w,wz,profile)
  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
- const entries=[],walls=[]
+ const entries=[],walls=[],architecture=[]
  let radius=0,z=0,west=0,wz=0
  for(let row=0;row<rows;row++){
   const spec=arenaRowSpec(profile,row),{step:depth,rise,westStep,westRise}=spec
   const inner=ring(radius,z,west,wz),outer=ring(radius+depth,z,west+westStep,wz),up=ring(radius+depth,z+rise,west+westStep,wz+westRise)
   for(let j=0;j<8;j++){
    const k=(j+1)%8,A=inner[j],B=inner[k],C=outer[k],D=outer[j],length=Math.hypot(B[0]-A[0],B[1]-A[1])
-   const sections=arenaSectionCount(j,length,profile),concourse=spec.gap&&!(md&&j>=5)
-   const fans=[],aisles=[]
+   const sections=arenaSectionCount(j,length,profile),concourse=spec.gap&&!(md&&j>=1&&j<=3),suite=concourse&&spec.type==='suite',fans=[],aisles=[]
    for(let n=0;n<sections;n++){
     const a=n/sections,b=(n+1)/sections,outerLength=Math.hypot(C[0]-D[0],C[1]-D[1]),[lo,hi,olo,ohi]=arenaSeatBounds(n,sections,length,outerLength,row)
     if(hi<=lo)continue
-    // Dedicated gap through every row forms a continuous stair aisle.
     if(n>0)aisles.push([mix(A,B,a),mix(A,B,lo),mix(D,C,olo),mix(D,C,a)])
     if(n<sections-1)aisles.push([mix(A,B,hi),mix(A,B,b),mix(D,C,b),mix(D,C,ohi)])
     if(concourse)continue
-    const P=mix(A,B,lo),Q=mix(A,B,hi),R=mix(D,C,olo),S=mix(D,C,ohi),L=mix(P,R,.64),T=mix(Q,S,.64),count=Math.max(1,Math.round(Math.hypot(T[0]-L[0],T[1]-L[1])/(j%2?6.5:7.2)))
+    const P=mix(A,B,lo),Q=mix(A,B,hi),R=mix(D,C,olo),S=mix(D,C,ohi),L=mix(P,R,.64),T=mix(Q,S,.64),count=Math.max(1,Math.round(Math.hypot(T[0]-L[0],T[1]-L[1])/(spec.tier===1?8.8:j%2?6.5:7.2)))
     for(let seat=0;seat<count;seat++){
-     const p=mix(mix(P,R,.64),mix(Q,S,.64),(seat+.5)/count)
-     // College band sits in one lower-bowl block, student section alongside.
-     // NBA games never render either special section.
+     const p=mix(L,T,(seat+.5)/count)
      let group=arenaFanGroup(profile,row,j,n,sections)
      if(group==='fan'&&awayFanSeat(j,n,row,seat))group='away'
      fans.push(makeCamFan(p,(row*83+j*47+n*19+seat*7)%210,row,group))
     }
    }
-   entries.push({j,row,concourse,face:[A,B,C,D],riser:[D,C,up[k],up[j]],aisles,fans,mid:mix(mix(A,B,.5),mix(C,D,.5),.5)})
+   if(concourse){
+    const U=up[j],V=up[k]
+    for(let n=0;n<sections;n++){
+     const lo=(n+.14)/sections,hi=(n+.86)/sections,p=mix(D,C,lo),q=mix(D,C,hi),P=mix(U,V,lo),Q=mix(U,V,hi)
+     const inset=(a,b,t)=>{const v=mix(a,b,t);v[0]+=(320-v[0])*.0014;v[1]+=(224-v[1])*.0014;return v}
+     architecture.push({poly:[inset(p,P,.10),inset(q,Q,.10),inset(q,Q,.74),inset(p,P,.74)],color:suite?'#294453':'#18212a'})
+     if(suite)for(let m=1;m<=2;m++){const a=mix(p,q,m/3),b=mix(P,Q,m/3);architecture.push({poly:[inset(a,b,.12),inset(mix(a,q,.025),mix(b,Q,.025),.12),inset(mix(a,q,.025),mix(b,Q,.025),.74),inset(a,b,.74)],color:'#65717c'})}
+    }
+    architecture.push({poly:[mix(D,U,.82),mix(C,V,.82),mix(C,V,.91),mix(D,U,.91)],color:profile.primary})
+    architecture.push({poly:[mix(D,U,.94),mix(C,V,.94),V,U],color:'#b4bcc5'})
+   }
+   entries.push({j,row,concourse,suite,tier:spec.tier,type:spec.type,face:[A,B,C,D],riser:[D,C,up[k],up[j]],aisles,fans,mid:mix(mix(A,B,.5),mix(C,D,.5),.5)})
   }
   radius+=depth;z+=rise;west+=westStep;wz+=westRise
  }
- const inner=ring(radius,z,west,wz),outer=ring(radius+4,z+56,west+4,wz+56)
- for(let j=0;j<8;j++){const k=(j+1)%8;walls.push({j,face:[inner[j],inner[k],outer[k],outer[j]]})}
- camBowl={entries,walls,rows,courtside:[17,623].flatMap(X=>Array.from({length:16},(_,i)=>119+i*14).filter(y=>y<=329&&Math.abs(y-224)>=42).map(y=>makeCamFan([X,y,0],(y*3+X)%210,0,'fan')))};camBowlKey=home+':'+away+':'+crowdTheme
+ const inner=ring(radius,z,west,wz),outer=ring(radius+8,z+48,west+8,wz+48)
+ const tall=['dome','round','halo'].includes(profile.kind)||profile.shape==='round'
+ const eaves=ring(radius+13,z+53,west+13,wz+53)
+ // Closed roof: all eight sections run to a central ridge, then a full
+ // central cap closes the span. The camera sees translucent panels only when
+ // the viewing ray would otherwise be blocked by the ceiling.
+ const ridge=eaves.map(P=>[320+(P[0]-320)*.19,224+(P[1]-224)*.19,z+(tall?132:94)])
+ const center=[320,224,z+(tall?140:97)]
+ const roof=[]
+ for(let j=0;j<8;j++){const k=(j+1)%8;walls.push({j,face:[inner[j],inner[k],outer[k],outer[j]]})
+  const A=eaves[j],B=eaves[k],C=ridge[k],D=ridge[j]
+  roof.push({j,A,B,C,D,center,mid:mix(A,B,.5)})
+ }
+ camBowl={entries,walls,architecture,roof,rows,profile,courtside:[17,623].flatMap(X=>Array.from({length:16},(_,i)=>119+i*14).filter(y=>y<=329&&Math.abs(y-224)>=42).map(y=>makeCamFan([X,y,0],(y*3+X)%210,0,'fan')))};camBowlKey=home+':'+away+':'+crowdTheme
 }
 function cameraVisibleSegment(j){return j>=0&&j<8}
 function camBenchPerson(x,y,t,i,type){
@@ -319,11 +360,12 @@ function gpuRgb(hex){const n=parseInt(hex.slice(1,7),16);return [(n>>16&255)/255
 const bowlVertexShared=`
 uniform vec4 view; // camera X, Y, distance, target height
 uniform vec4 angle; // cosine, sine, tilt, vertical cosine
+uniform float focal;
 vec4 projectWorld(vec3 p){
  vec3 d=p-vec3(view.xy,view.w);
  float v=dot(d.xy,angle.xy),u=dot(d.xy,vec2(-angle.y,angle.x));
  float z=view.z+v*angle.w-d.z*angle.z;
- return vec4(u*1.78125,-.1277778*z+(v*angle.z+d.z*angle.w)*2.7777778,z-220.0,z);
+ return vec4(u*1.78125*focal,-.1277778*z+(v*angle.z+d.z*angle.w)*2.7777778*focal,z-128.0,z);
 }
 `
 function createBowlGpu(){
@@ -377,7 +419,7 @@ function createBowlGpu(){
  // Indexed cube shares each face's vertices, reducing shader work by a third.
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(indices),gl.STATIC_DRAW)
  gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
- const uniforms=p=>Object.fromEntries(['view','angle','action','waveInfo'].map(k=>[k,gl.getUniformLocation(p,k)]))
+ const uniforms=p=>Object.fromEntries(['view','angle','action','waveInfo','focal'].map(k=>[k,gl.getUniformLocation(p,k)]))
  return {stage,gl,stands,people,sa,sb,unit,index,ib,su:uniforms(stands),pu:uniforms(people),source:null,triCount:0,groups:[]}
 }
 function prepareGpuBowl(g,bowl){
@@ -387,11 +429,12 @@ function prepareGpuBowl(g,bowl){
  function rail(a,b,color){const dx=b[0]-a[0],dy=b[1]-a[1],den=Math.hypot(dx,dy)||1,x=dy/den*.45,y=-dx/den*.45;quad([[a[0]+x,a[1]+y,a[2]+.15],[b[0]+x,b[1]+y,b[2]+.15],[b[0]-x,b[1]-y,b[2]+.15],[a[0]-x,a[1]-y,a[2]+.15]],color)}
  for(const w of bowl.walls)quad(w.face,'#303945')
  for(const e of bowl.entries){
-  quad(e.riser,e.concourse?a[3]:e.row%2?'#333d4b':'#28323e')
-  quad(e.face,e.concourse?'#66717d':e.row%2?'#535e6c':'#485361')
+  quad(e.riser,e.concourse?(e.suite?'#1e2936':'#383f48'):e.tier===2?'#283340':e.row%2?'#333d4b':'#28323e')
+  quad(e.face,e.concourse?'#66717d':e.tier===1?'#4e515d':e.tier===2?'#46515e':e.row%2?'#535e6c':'#485361')
   if(e.concourse){rail(e.face[0],e.face[1],a[2]);rail(e.face[3],e.face[2],'#111821')}
   else for(const aisle of e.aisles){quad(aisle,'#62666b');rail(aisle[0],aisle[1],'#989a9b');rail(aisle[3],aisle[2],'#394450')}
  }
+ for(const panel of bowl.architecture)quad(panel.poly,panel.color)
  function fan(f,detail){
   const {p,fx,fy,colors}=f,band=f.group==='band',student=f.group==='student',group=student?1:band?2:0,origin=[...p,fx,fy,f.angle,f.row,f.i]
   function part(center,size,up,sizeUp,color,flag=0){instances.set([...origin,...center,...size,...up,...sizeUp,...gpuRgb(color[2]),group+flag],cursor);cursor+=24}
@@ -400,7 +443,7 @@ function prepareGpuBowl(g,bowl){
   if(detail)fixed([0,-.15,2.7],[6.1,4.7,.7],colors.chair)
   part([0,.1,6.25],[4.8,2.65,4.85],[0,.1,8.58],[4.8,2.65,4.85],colors.shirt)
   part([0,0,10.46],[3.45,2.5,3.25],[0,0,12.79],[3.45,2.5,3.25],colors.skin)
-  part([0,0,11.8],[3.6,2.65,.9],[0,0,14.13],[3.6,2.65,.9],band?colors.shirt:colors.hair)
+  part([0,0,11.8],[3.6,2.65,.9],[0,0,14.13],[3.6,2.65,.9],colors.hair)
   for(const d of [-1,1]){
    const x=d*1.35,arm=d*2.8
    if(detail){
@@ -410,7 +453,8 @@ function prepareGpuBowl(g,bowl){
    }else part([x,1.05,2.25],[1.7,2.6,3.45],[x,0,3.25],[1.7,1.5,6.1],colors.pants)
    part([arm,.4,6.2],[1.4,1.5,3.8],[arm,.4,11.5],[1.4,1.5,4.1],colors.skin,20)
   }
-  if(band&&detail){fixed([.4,2,7],[3.8,1.3,1.4],colors.brass);fixed([2.2,2.3,7],[1.1,2.1,1.9],colors.brass);fixed([0,0,12.7],[.7,.7,1.5],colors.trim)}
+  if(student)part([0,1.44,7.1],[1.2,.3,1.6],[0,1.44,9.43],[1.2,.3,1.6],fanPaint(arenaInk(studentShirt())))
+  if(band&&f.i%5===0){fixed([0,2.0,5.5],[4.8,2.2,3.5],colors.trim);fixed([0,3.2,5.5],[4.2,.5,2.9],fanPaint('#e8e6dc'))}else if(band){fixed([.4,2,7],[3.8,1.3,1.4],colors.brass);fixed([2.2,2.3,7],[1.1,2.1,1.9],colors.brass);fixed([0,0,12.7],[.7,.7,1.5],colors.trim)}
  }
  // Keep individual 3D models even at the farthest tier. Use fewer boxes
  // for distant spectators and prepare row-level draw ranges for frustum culling.
@@ -444,7 +488,7 @@ function drawGpuBowl(){
   if(gl.isContextLost())return false
   if(g.source!==camBowl)prepareGpuBowl(g,camBowl)
   gl.viewport(0,0,640,360);gl.clearColor(20/255,27/255,38/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  const setView=u=>{gl.uniform4f(u.view,camX,camY,camD,camTargetZ);gl.uniform4f(u.angle,camCos,camSin,camTilt,camCo)}
+  const setView=u=>{gl.uniform4f(u.view,camX,camY,camRenderD,camTargetZ);gl.uniform4f(u.angle,camCos,camSin,camRenderTilt,camRenderCo);gl.uniform1f(u.focal,camLens/500)}
   gl.useProgram(g.stands);setView(g.su);gl.bindVertexArray(g.sa);gl.drawArrays(gl.TRIANGLES,0,g.triCount)
   gl.useProgram(g.people);setView(g.pu);const waves=crowdWaves()
   gl.uniform4f(g.pu.action,time,crowdBoostUntil,crowdWildUntil,crowdEvent?.at??-1)
@@ -462,19 +506,48 @@ function drawGpuBowl(){
  }catch(err){console.warn('3D crowd GPU unavailable; using canvas geometry',err);bowlGpuFailed=true;return false}
 }
 
+// Opaque interior ceiling. Long-span roof trusses run across the building,
+// rather than forming a dense translucent spiderweb over the spectators.
+function camRoof(){
+ const roof=camBowl?.roof;if(!roof?.length)return
+ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+ const sorted=roof.slice().sort((a,b)=>cameraDepth(...b.mid)-cameraDepth(...a.mid))
+ for(const {A,B,C,D,center,j} of sorted){
+  camPolygon([A,B,C,D],j%2?'#242e3a':'#293543')
+  camPolygon([D,C,center],'#26313e')
+  camLine(A,B,'#657382',1.4)
+ }
+ const north=roof[0],south=roof[4],count=camBowl.profile.capacity>10000?9:6
+ for(let i=1;i<count;i++){
+  const f=i/count,aa=mix(north.A,north.B,f),bb=mix(south.B,south.A,f)
+  const a=[aa[0],aa[1],aa[2]-10],b=[bb[0],bb[1],bb[2]-10]
+  const A=[a[0],a[1],a[2]+15],B=[b[0],b[1],b[2]+15]
+  camLine(a,b,'#627181',1.7);camLine(A,B,'#4e5d6c',1.2)
+  for(let j=0;j<8;j++){
+   const p=mix(a,b,j/8),q=mix(A,B,(j+1)/8)
+   camLine(p,q,'#526373',.8)
+   if(j%2===1){const l=mix(a,b,(j+.5)/8),x=cameraProject(l[0],l[1],l[2]-4)
+    if(x.depth>70&&x.x>0&&x.x<640&&x.y>0&&x.y<360){
+     const w=Math.max(2,8*x.s);box(x.x-w/2,x.y-1,w,3,'#141b25');box(x.x-w/2+1,x.y,w-2,1.5,'#fff4d5')
+    }
+   }
+  }
+ }
+}
 function camArena(){
  const a=teams[home],far=camSign,base=far===1?640:0,v=currentVenue()
  box(0,0,640,360,'#141b26')
  if(!camBowl||camBowlKey!==home+':'+away+':'+crowdTheme)buildCamBowl()
+ fitInteriorCamera()
  const gpu=drawGpuBowl()
  if(!gpu){
  // Bowl exterior, tiers, continuous steps and integrated stair aisles.
  for(const w of camBowl.walls)if(cameraVisibleSegment(w.j))camPolygon(w.face,'#303945','#202833')
- const entries=camBowl.entries.filter(e=>e.face.some(p=>cameraDepth(...p)>110)).sort((a,b)=>cameraDepth(...b.mid)-cameraDepth(...a.mid))
+ const entries=camBowl.entries.filter(e=>e.face.some(p=>cameraDepth(...p)>64)).sort((a,b)=>cameraDepth(...b.mid)-cameraDepth(...a.mid))
  const waves=crowdWaves()
  for(const e of entries){
   const projected=e.face.map(p=>cameraProject(...p));if(projected.every(p=>p.depth>115)&&(projected.every(p=>p.x<-40)||projected.every(p=>p.x>680)||projected.every(p=>p.y<-38)||projected.every(p=>p.y>400)))continue
-  camPolygon(e.riser,e.concourse?a[3]:e.row%2?'#333d4b':'#28323e')
+  camPolygon(e.riser,e.concourse?(e.suite?'#1e2936':'#383f48'):e.tier===2?'#283340':e.row%2?'#333d4b':'#28323e')
   if(e.concourse){camPolygon(e.face,'#66717d');camLine(e.face[0],e.face[1],a[2],2);camLine(e.face[3],e.face[2],'#111821',2)}
   else{
    camPolygon(e.face,e.row%2?'#535e6c':'#485361')
@@ -487,7 +560,9 @@ function camArena(){
    drawFanRow(e.fans,waves)
   }
  }
+ for(const panel of camBowl.architecture)camPolygon(panel.poly,panel.color)
  }
+ camRoof()
  // Low, continuous baseline boards stand outside both endlines.
  for(const X of [11,629]){
   camPolygon([[X,80,0],[X,368,0],[X,368,12],[X,80,12]],a[3])
@@ -523,7 +598,7 @@ function camRimParts(t){
 }
 function camNet(t,frontOnly=false){
  const rings=camRimParts(t),center=cameraProject(rim(t).x,224,60),s=center.s
- if(center.depth<110)return
+ if(center.depth<64)return
  for(let row=0;row<4;row++)for(let i=0;i<12;i++){
   const a=rings[row][i]
   for(const j of [i,(i+(row%2?1:11))%12]){
@@ -543,21 +618,42 @@ function camNet(t,frontOnly=false){
 function camHoop(t){
  const h=rim(t),d=dir(t),base=h.x+d*51
  const ground=cameraProject(base,224),rimP=cameraProject(h.x,224,60),board=cameraProject(h.x+d*13,224,83)
- if(ground.depth<110||rimP.depth<110||rimP.y>430)return
+ if(ground.depth<64||rimP.depth<64||rimP.y>430)return
  c.save()
  if((cameraMode==='courtside'||cameraMode==='behindLow')&&ground.depth<250)c.globalAlpha=.62
  camPolygon([[base-11,208,0],[base+11,208,0],[base+11,240,0],[base-11,240,0]],'#26344a','#101625')
  camLine([base,224,2],[base,224,66],'#101927',Math.max(4,11*ground.s))
  camLine([base,224,62],[h.x+d*13,224,83],'#7c899c',Math.max(3,5*board.s))
- camPolygon([[h.x+d*13,198,63],[h.x+d*13,250,63],[h.x+d*13,250,98],[h.x+d*13,198,98]],'#dce7eb','#141c2a')
+ camPolygon([[h.x+d*13,198,63],[h.x+d*13,250,63],[h.x+d*13,250,98],[h.x+d*13,198,98]],'#dce7eb',time<hoopHornUntil?'#ff2c26':'#141c2a')
  camPolygon([[h.x+d*12,213,68],[h.x+d*12,235,68],[h.x+d*12,235,85],[h.x+d*12,213,85]],'#c5d9e3','#718694')
  camLine([h.x+d*14,224,60],[h.x+d*9,224,60],'#d35b21',Math.max(2,3*rimP.s))
  camNet(t)
+ const X=h.x+d*14,F=X-d*2.4,B=X+d*3.2
+ const quad=(x,l,r,bot,top)=>[[x,224+l,bot],[x,224+r,bot],[x,224+r,top],[x,224+l,top]]
+ camLine([X,224,98],[X,224,101],'#697786',2)
+ camPolygon([[F,211,116],[F,237,116],[B,237,116],[B,211,116]],'#515b67')
+ camPolygon([[F,211,100],[B,211,100],[B,211,116],[F,211,116]],'#242f3c')
+ camPolygon([[F,237,100],[B,237,100],[B,237,116],[F,237,116]],'#242f3c')
+ const cameraX=camEye[0],front=(cameraX-F)*d<0
+ camPolygon(quad(front?F:B,-13,13,100,116),'#1b232c','#0d131c')
+ if(front){
+  camPolygon(quad(F-d*.12,-12,12,101,115),time<hoopHornUntil?'#b12521':'#596577')
+  camPolygon(quad(F-d*.24,-11,11,102,114),'#141820')
+  const digits=shotClockReadout()
+  for(let i=0;i<digits.length;i++){
+   const glyph=varsityDigits[Number(digits[i])]
+   if(!glyph)continue
+   for(let row=0;row<7;row++)for(let col=0;col<4;col++)if(parseInt(glyph[row],16)&(8>>col)){
+    const y=d*(-9+i*10+col*2),y2=y+d*1.65,z=112-row*1.43
+    camPolygon(quad(F-d*.4,Math.min(y,y2),Math.max(y,y2),z-1.3,z),'#ff594c')
+   }
+  }
+ }
  c.restore()
 }
 function camSprite(p){
  const pos=cameraProject(p.x,p.y)
- if(pos.depth<112||pos.x<-60||pos.x>700||pos.y<-35||pos.y>420)return
+ if(pos.depth<65||pos.x<-60||pos.x>700||pos.y<-35||pos.y>420)return
  const s=clamp(pos.s,.45,2.2),face=p.face
  // The exact live sprite renderer, including dribbles, jersey number,
  // crossover, jumps and falls. Billboard stays vertical at every depth.
@@ -575,7 +671,7 @@ function camSprite(p){
  }
 }
 function camBall(x,y,z,scale=1){
- const pos=cameraProject(x,y,z);if(pos.depth>100)ball(pos.x,pos.y,Math.max(2,6*pos.s*scale))
+ const pos=cameraProject(x,y,z);if(pos.depth>64)ball(pos.x,pos.y,Math.max(2,6*pos.s*scale))
 }
 function cameraFlightPoint(f,u){
  const a=clamp(u,0,1),gx=f.x+(f.q.x-f.x)*a,gy=f.y+(f.q.y-f.y)*a
@@ -595,13 +691,13 @@ function camMeter(){
  const p=cameraProject(hold!==null?owner.x:meterX,hold!==null?owner.y:meterY),u=clamp(hold??meterValue,0,.88),h=clamp(chargeProfile.height,30,64),x=clamp(p.x+22*p.s,12,608),y=clamp(p.y-h-12,90,286)
  if(meterDirection==='vertical'){
   box(x-2,y-3,12,h+6,ink);box(x-1,y-2,10,h+4,white)
-  for(let i=0;i<h;i++)box(x,y+h-1-i,8,1,meterColor(i/(h-1)*.88))
+  for(let i=0;i<h;i++)box(x,y+h-1-i,8,1,meterColor(i===Math.round(shotCenter/.88*(h-1))?shotCenter:i/(h-1)*.88))
   const fill=y+h-Math.round(u/.88*h)
   box(x,y,8,Math.max(0,fill-y),'#10141e66');box(x-4,clamp(fill,y,y+h)-1,16,3,ink);box(x-3,clamp(fill,y,y+h),14,1,white)
  }else{
   const w=clamp(chargeProfile.width,32,98),l=clamp(p.x-w/2,8,632-w),top=clamp(p.y-65*p.s,90,322)
   box(l-3,top-3,w+6,14,ink);box(l-1,top-1,w+2,10,white)
-  for(let i=0;i<w;i++)box(l+i,top,1,8,meterColor(i/(w-1)*.88))
+  for(let i=0;i<w;i++)box(l+i,top,1,8,meterColor(i===Math.round(shotCenter/.88*(w-1))?shotCenter:i/(w-1)*.88))
   const k=Math.round(w*u/.88);box(l+k,top,w-k,8,'#10141e66');box(l-2+k,top-4,5,16,ink);box(l-1+k,top-3,3,14,white)
  }
  if(hold===null&&meterFeedback){

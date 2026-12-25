@@ -55,9 +55,6 @@ function refreshLauncher(){
  document.body.classList.toggle('limited-access',!staff())
  if(!staff() && typeof league!=='undefined' && league!==0 && typeof switchLeague==='function')switchLeague(0)
  if(el('rules')) {el('rules').querySelector('option[value=ncaa]').hidden=!staff(); if(!staff())el('rules').value='nba'} 
- let testerButton=el('testBuildLink')
- if(!testerButton){testerButton=button('TEST BUILD  ›',()=>{sessionStorage.removeItem('arcadehoops.publicPreview');location.assign('/tester/')});testerButton.id='testBuildLink';testerButton.hidden=true;el('front').append(testerButton)}
- testerButton.hidden=!staff()
  const badge=el('accountRank')
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }
@@ -75,7 +72,6 @@ async function refreshRole(){
  }catch{if(epoch!==authEpoch)return;role='guest';userId=null;localTest={};displayName='Guest'}
  if(!wasStaff&&staff()&&typeof state!=='undefined'&&state==='menu'&&typeof preferredLeague!=='undefined'&&typeof switchLeague==='function'&&league!==preferredLeague)switchLeague(preferredLeague)
  refreshLauncher()
- if(staff()&&userId&&typeof state==='string'&&state==='menu'&&sessionStorage.getItem('arcadehoops.publicPreview')!=='1'&&!location.pathname.startsWith('/tester')){location.replace('/tester/');return}
  if(isOpen()){el('communityIdentity').textContent='Alpha 0.5 · '+displayName+' · '+roleLabel(role)}
 }
 function saveTest(){if(!staff()||!userId)return;try{localStorage.setItem('arcadehoops.test.'+userId,JSON.stringify(localTest))}catch{}}
@@ -274,8 +270,10 @@ function record(team,base,index){
  a[0]=p.name||a[0];a[1]=p.number??a[1];a[2]=p.position||a[2];a[3]=Number(p.height)||a[3];return a
 }
 function renderChangelog(){
- const c=card('Alpha 0.5 · Broadcast polish');c.classList.add('community-changelog')
+ const c=card('Alpha 0.5 · Arena + ball update');c.classList.add('community-changelog')
  const sections=[
+  ['Public gameplay update', ['Director defaults to the normal broadcast view during possession and uses closeups on selected shots.', 'Maryland student wall and pep band are behind the correct basket, with matching student shirts.', 'Reduced yellow timing zones and improved contested-shot balance for skilled shooters.']],
+  ['Arena and basketball polish', ['Arena cameras now stay inside the venue, with an opaque roof interior and realistic long-span lighting trusses.', '50 visibly distinct basketball designs, including multicolor and high-contrast panels.', 'Venue-specific lower, club and upper tiers, closed roof geometry, and court-facing 3D shot clocks.', 'Live moving Drone Cam and closer Director cameras. Fadeaway and drift shot animations, two-sided box-outs and offensive rebounds.', 'Closer Broadcast Cam, High Broadcast and Baseline Broadcast angles, and camera names on the in-game control.', 'Tiered seating, suite and concourse levels, roof panels with trusses and lights, and a close Drone Cam on highlight replays.', 'Smaller shot timing zones, especially deeper college threes, stepbacks and drifting threes.', 'Ballhandlers can protect the ball against steal attempts. Repeating moves increases turnover risk, and ankle breakers depend on defender skill, help coverage and move variety.', 'Shorter, varied player hair silhouettes.']],
   ['Broadcast and gameplay polish', ['Director Cam follows possessions, tracks shots and drives, and visits the crowd during timeouts.', 'Instant replay includes interpolated player movement, real ball flight, net motion, perfect-shot effects and poster animations, with adjustable frequency.', 'College halftime has a buzzer, arena camera and a skippable five-minute marching band show. NBA games have a short halftime break.', 'Improved crowd detail, camera-relative ball and net rendering, shot contest balance and rebounding.', 'Both Pages sites share accounts, ranks, feedback and cloud-saved preferences.']],
   ['Community update', ['Username and password accounts with optional email recovery.', 'Feedback conversations for signed-in players and guests, with owner/admin replies.', 'Owner-controlled admin and tester ranks, staff inbox, and private staff chat.', 'Tester custom player rosters and match scenarios, including configurable period length and scores.', 'Changelog and feedback access from settings, including the in-game pause menu.']],
   ['Earlier alpha development', ['NBA and college exhibition teams, lineups, player appearances, alternate uniforms and saved presets.', 'Arcade shooting meter, contest and block logic, dribble chains, stepbacks, pump fakes, dunks and layups.', 'Rebounding, steals, charges, bonus/free throws, inbounds, violations and timeouts.', 'Team-specific court themes, expanded seating, animated crowds, broadcast and behind-the-basket cameras, replays.', 'Difficulty levels, controller controls, team preferences, shot meter and ball pattern customization.', 'Arcade Hoops branding and Cloudflare Pages hosting.']],

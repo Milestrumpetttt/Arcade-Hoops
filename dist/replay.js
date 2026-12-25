@@ -37,7 +37,7 @@
   capture(true)
   const start=pending.at-(pending.dunk?2.35:2.75),record=frames.filter(f=>f.at>=start)
   if(record.length<5){pending=null;return}
-  active={...pending,frames:record,position:0,index:0};pending=null;frames=[]
+  active={...pending,frames:record,position:0,index:0,pass:0};pending=null;frames=[]
   skip.hidden=false;document.body.classList.add('replay-active');resetInput()
  }
  function finish(){
@@ -66,7 +66,10 @@
   if(!active)return false
   const r=active;r.position+=Math.min(dt,.1)*.77
   const duration=Math.max(.1,r.frames.at(-1).at-r.frames[0].at)
-  if(r.position>duration+.23){finish();return false}
+  if(r.position>duration+.23){
+   if(r.pass===0&&(r.dunk||r.perfect||r.poster||r.points===3)){r.pass=1;r.index=0;r.position=Math.max(0,duration-2.3)}
+   else{finish();return false}
+  }
   const f=sample(r)
   const old={players,owner,focus,flight,hold,lock,tip,looseBall,dead,combo,controlSwap,camYaw,camCos,camSin,camTilt,camCo,camX,camY,camD,camSign,camTargetZ,time,elapsed,netSwish,rimBurst,crowdEvent,crowdBoostUntil,crowdWildUntil,lastMade,heldBall,pick,free,throwIn,keys,padMode}
   try{
@@ -75,15 +78,25 @@
    flight=f.shot?{...f.shot,p:players[f.shot.p]||owner}:null
    const progress=clamp(r.position/duration,0,1),sign=r.basketX>320?1:-1,ease=progress*progress*(3-2*progress)
    // A low baseline orbit for drives, longer sideline tracking for jump shots.
-   const startYaw=r.dunk?-Math.PI/2+sign*.64:-Math.PI/2-sign*.37
-   camYaw=startYaw+sign*(r.dunk?-.94:.67)*ease;camCos=Math.cos(camYaw);camSin=Math.sin(camYaw)
-   camTilt=r.dunk?.62+.10*ease:.77;camCo=Math.sqrt(1-camTilt*camTilt)
    const shooter=players.find(p=>p.t===r.team&&jerseyNo(p)===r.number)||owner
-   const x=flight?.shot?flight.x*.34+r.basketX*.66:shooter.x*.58+r.basketX*.42
-   camX=clamp(x,148,492);camY=224;camD=r.dunk?565:670;camSign=1;camTargetZ=0
+   if(r.pass===1){
+    // An actual moving perspective camera follows behind the scorer, rises
+    // toward shoulder height and banks toward the basket on the finish.
+    const p=clamp((r.position-Math.max(0,duration-2.3))/Math.min(2.3,duration),0,1),smooth=p*p*(3-2*p)
+    const attack=r.basketX>320?0:Math.PI
+    camYaw=attack+sign*(-.27-.69*smooth);camTilt=.43+.20*smooth;camD=322-42*Math.sin(p*Math.PI)+32*smooth
+    camX=shooter.x+(r.basketX-shooter.x)*(.10+.28*smooth);camY=shooter.y+(224-shooter.y)*.34;camTargetZ=22+9*smooth
+   }else{
+    const startYaw=r.dunk?-Math.PI/2+sign*.64:-Math.PI/2-sign*.37
+    camYaw=startYaw+sign*(r.dunk?-.94:.67)*ease
+    camTilt=r.dunk?.62+.10*ease:.75
+    const x=flight?.shot?flight.x*.37+r.basketX*.63:shooter.x*.62+r.basketX*.38
+    camX=clamp(x,130,510);camY=224;camD=r.dunk?455:525;camTargetZ=0
+   }
+   camCos=Math.cos(camYaw);camSin=Math.sin(camYaw);camCo=Math.sqrt(1-camTilt*camTilt);camSign=1
    c.save();try{
     drawPerspectiveGame(true)
-    box(14,12,154,22,'#111923f5');box(14,12,4,22,teams[r.team?away:home][2]);txt('INSTANT REPLAY',93,19,1,white)
+    box(14,12,154,22,'#111923f5');box(14,12,4,22,teams[r.team?away:home][2]);txt(r.pass===1?'DRONE CAM':'INSTANT REPLAY',93,19,1,white)
     box(14,306,298,38,'#111923f5');box(14,306,4,38,teams[r.team?away:home][2])
     const name=r.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 .'-]/g,'').slice(0,31)
     txt('#'+r.number+' '+name,163,312,1,white)

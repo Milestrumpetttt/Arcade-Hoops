@@ -1,6 +1,9 @@
 teams.push(...schools)
 schools.forEach((a,i)=>styles.push({...styles[i%30],base:a[3],trim:a[2]===a[3]?white:a[2]}))
 const band=new Audio(), shared=[92,134,137,166], tabs=[$('nba'),$('college')], choices=[[0,1],[101,231]]
+const bandTrackTitles=["Hail New Mexico","Spartan Fight Song","Hail the Utah Aggies","Victory March","Hurricane Fight Song","Southern Miss to the Top","Eagles Fight Song","Fight Mass","U of Toledo","Forward Falcons","WMU Fight Song","Nevada Fight Song","Fight Temple Fight","Old Dominion University","MNSU Fight Song","Huskie Fight Song","Rice Fight Song","USF Fight Song","Trojans One and All","ASU Loyalty Song","SDSU Fight Song","The ULM Fight Song","Louisiana Tech Fight Song (Fight for Old Red & Blue)","Go FIU (Fight Song)","Fight Panthers","Win With The Rebels","The Cavalier Song","FAU Fight Song","Stand Up And Cheer","Go Tigers Go!","Sons of California","Fight Varsity","Akron Fight Song (Blue & Gold)","Miami March Song","MTSU Fight Song","UConn Husky","Kent State Fight Song","Fight","Central Fight Song","Stand Up And Cheer Ohio","Demon Deacon Joy","Fan The Flames","Down the Field","All Hail to Washington State","UTSA Fight Song","The Charlotte 49ers Fight Song","Fight Team Fight","El Paso Fight","Go! U Northwestern Go","Fight","Fight!","Ragin' Cajuns Fight Song","Fight Song","Go Bobcats","O’ Here’s To Wake Forest","Sons of Westwood","South!","Hail Purdue","E.C. Victory","Every True Son","for Boston","Maryland Fight Song","Iowa State Fights (ISU Fights)","Ragtime Cowboy Joe","KSU Fight Song","Cougar Fight Song","Cheer for Cincinnati","UAB Fight Song","Peruna Sequence","SHSU Fight Song","The Cougar Song","Hail To Old O.S.U.","Sons of Marshall","Fight for California","Baylor Fight Song","Washington State University Fight Song","Fight On Rams (CSU Fight Song)","Hi-Hi-y-ike-us","The Bells Must Ring","North Texas Fight Song","Come Join The Band","Tulane Fight Song","Hail State","Go State!","Fight U of L","Oskee Wow-Wow","Co-Ed","On U of K","The Chant","We're the Chanticleers (CCU Fight Song)","North Carolina State Fight Song","Wildcat Victory","Rock and Roll, pt. 2 (The Hey Song)","Our Indiana","Minnesota Rouser","Hail to Pitt","Hail West Virginia","Orange & Blue","Tech Triumph","Notre Dame!","TCU Fight Song","University of North Carolina Chapel Hill, I’m A Tar Heel Born - Hark The Sound","I'm a Jayhawk","The U.S. Air Force Song","Ride 'em Cowboys","Little Bow","James Madison University Fight Song","Noble Men of Kyle","Charge On (UCF Fight Song)","Iowa Fight Song","Utah Man","First Down","JSU Fight Song","Bandits","Fight Raiders Fight","Waving Song","Wabash Cannonball","Maroon and Gold","Geaux Tigers","Fight for CU","Hockey Cheer","Bow Down To Washington","Arkansas Fight Song","Dear Old Nebraska U (There Is No Place Like Nebraska)","Brave Old Army Team","Dynamite (When Vandy Starts To Fight)","Rebel March (Forward Rebels)","Step To The Rear","Mighty Bruins Theme","First Down Cheer","Ramblin' Wreck From Georgia Tech","Let's Go Blue (Version 2)","Let's Go Blue (Version 1)","Victory for MSU","Trombone Cheer","Wisconsin","War Eagle","Eat Em Up","University of Miami Fight Song","Anchors Aweigh","FSU Fight Song","Victory Clog","Roll Tide Roll","Fight On!","State!","The Orange and Blue","Fight For LSU","Tiger Rag","Boomer Sooner","Aggie War Hymn","Tribute To Troy","First Down","Tiger Rag","War Chant","Across the Field","Notre Dame Victory March","Go Gators","The Victors","Mighty Oregon","Yea Alabama","Buckeye Battle Cry","Rocky Top","Glory!","Texas Fight","Mars","Third Down","Talkin' Out Of The Side Of Your Neck","Dies Irae"]
+let bandTrackId=-1
+function currentBandTitle(){return bandActive&&!band.ended?(bandTrackTitles[bandTrackId]||'Band track '+(bandTrackId+1)):''}
 let bandTeam=-1,crowd,league=1,preferredLeague=1,bandRotation={}
 let setupArenaKey='',menuSide='',uniformTeam=-1,uniformDefault=0,uniformPart='jersey',uniformPreviewIndex=0,uniformPreviewRoster=[],uniformFace=1
 let bandScene='',bandScenePlay=false,scoreCues=0,bandActive=false
@@ -32,8 +35,8 @@ function setFavoriteDefault(){
  choices[l][0]=favoriteTeam
  switchLeague(l)
 }
-const ballStyles=['CLASSIC','VERTICAL','CROSS','V PANELS','DIAMOND']
-const ballColors=['CLASSIC ORANGE','DEEP ORANGE','AMBER','DARK LEATHER','COPPER','BROWN','RUST','GOLDEN','WALNUT','TAN']
+const ballStyles=['CLASSIC','COLOR PANELS','DIAMOND','PINWHEEL','SWIRL']
+const ballColors=['ORANGE','RED WHITE BLUE','RED BLACK','ROYAL BLUE','PURPLE GOLD','FOREST GREEN','IVORY','BLACK GOLD','YELLOW','PINK TEAL']
 const ballPickers=['ballSetting','ballLobby'].map(id=>$(id))
 function syncBallPickers(){
  const name=ballColors[Math.floor(ballPattern/5)]+' / '+ballStyles[ballPattern%5]
@@ -91,13 +94,13 @@ function playBand(i){
  if(i<30)return
  // Never replace a performance already underway in the same match.
  if((state==='play'||state==='pause'||state==='end')&&bandActive&&bandTeam===i&&!band.ended)return
- bandTeam=i;band.src='band/'+nextBandTrack(i)+'.mp3'
+ bandTeam=i;bandTrackId=nextBandTrack(i);band.src='band/'+bandTrackId+'.mp3'
  band.volume=.42;band.muted=muted;bandActive=true
  const src=band.src
  band.play().catch(()=>{if(band.src===src&&band.paused)bandActive=false})
 }
 function resetBandGame(){
- bandScene='';bandScenePlay=false;scoreCues=0;bandActive=false;bandTeam=-1;delete bandRotation[home]
+ bandScene='';bandScenePlay=false;scoreCues=0;bandActive=false;bandTeam=-1;bandTrackId=-1;delete bandRotation[home]
 }
 function syncBand(){
  if(state==='pause')return
