@@ -2683,13 +2683,50 @@ $('spin').onpointerdown=e=>{
  $('spin').setPointerCapture(e.pointerId);touchGuard=true
 }
 $('spin').onlostpointercapture=()=>{touchGuard=false}
+// Keep each thumb attached to its own control until release or system cancellation.
 for(let id of ['pass','shoot','stick']){
- let el=$(id)
- function drag(e){let r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1,m=Math.max(.65,Math.hypot(x,y));joy=[x/m,y/m];el.firstChild.style.transform='translate('+joy[0]*75+'%,'+joy[1]*75+'%)'}
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);id==='pass'?pass():id==='shoot'?press():drag(e)}
- el.onpointermove=e=>{if(id==='stick'&&el.hasPointerCapture(e.pointerId))drag(e)}
- el.onlostpointercapture=()=>{if(id==='shoot')release();if(id==='stick'){joy=[0,0];el.firstChild.style.transform=''}}
+ const el=$(id)
+ let active=null
+ function drag(e){
+  const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1
+  const d=Math.hypot(x,y),gain=d<.11?0:Math.min(1,(d-.11)/.58)/d
+  joy=[x*gain,y*gain];el.firstChild.style.transform='translate('+joy[0]*68+'%,'+joy[1]*68+'%)'
+ }
+ el.onpointerdown=e=>{
+  if(active!==null||state!=='play'||timeoutLeft>0||halftimeLeft>0)return
+  active=e.pointerId;el.setPointerCapture(e.pointerId)
+  if(id==='stick')drag(e)
+  else if(id==='pass')pass()
+  else if(touchSprint&&!tip&&!free&&!owner.t&&dist(owner,rim(0))<=80)finish('layup')
+  else press()
+ }
+ el.onpointermove=e=>{if(id==='stick'&&active===e.pointerId)drag(e)}
+ function stop(e,cancel){
+  if(active!==e.pointerId)return
+  active=null
+  if(id==='shoot'){if(cancel){hold=null;meterLife=0;shotChallenger=null}else release()}
+  if(id==='stick'){joy=[0,0];el.firstChild.style.transform=''}
+ }
+ el.onpointerup=e=>stop(e,false)
+ el.onpointercancel=el.onlostpointercapture=e=>stop(e,true)
 }
+if(typeof window!=='undefined'&&document.documentElement&&typeof window.addEventListener==='function'){
+ const fitScreen=()=>{
+  const viewport=window.visualViewport
+  if(viewport?.scale && Math.abs(viewport.scale-1)>.02)return
+  const height=Math.floor(viewport?.height||window.innerHeight)
+  if(height>0)document.documentElement.style.setProperty('--viewH',height+'px')
+ }
+ const refit=()=>{fitScreen();requestAnimationFrame(fitScreen)}
+ fitScreen()
+ window.visualViewport?.addEventListener('resize',refit)
+ for(const ev of ['resize','pageshow','orientationchange'])window.addEventListener(ev,refit)
+ document.addEventListener('fullscreenchange',refit)
+}
+addEventListener('blur',()=>{
+ touchSprint=touchGuard=false;chargeTouch=0;keys={};joy=[0,0];$('stick').firstChild.style.transform=''
+ if(state==='play'&&!window.gameReplay?.isActive()&&!halftimeLeft&&!timeoutLeft)toggle()
+})
 let last=performance.now()
 function frame(now){
  if(typeof syncBand!=='function'){requestAnimationFrame(frame);return}

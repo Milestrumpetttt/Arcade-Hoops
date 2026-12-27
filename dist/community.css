@@ -50,7 +50,7 @@ html:has(body.community-open),body.community-open{touch-action:pan-y!important}
 #communityPage input,#communityPage textarea{user-select:text}
 #communityPage button{touch-action:manipulation}
 
-body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #college, body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
+body.limited-access #front > button:not(#quick):not(#accountOpen):not(#settings), body.limited-access #homeUniform, body.limited-access #awayUniform, body.limited-access #homeRoster, body.limited-access #awayRoster, body.limited-access #listen {display:none!important}
 
 /* Match the game console rather than give staff tools a separate visual style. */
 #communityPage{background:#161a20;color:#f4f1e9}

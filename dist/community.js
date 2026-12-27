@@ -53,13 +53,11 @@ function refreshLauncher(){
  settings.hidden=isOpen()||gameState!=='pause'
  if(el('settingsStaff'))el('settingsStaff').hidden=!staff()
  document.body.classList.toggle('limited-access',!staff())
- if(!staff() && typeof league!=='undefined' && league!==0 && typeof switchLeague==='function')switchLeague(0)
- if(el('rules')) {el('rules').querySelector('option[value=ncaa]').hidden=!staff(); if(!staff())el('rules').value='nba'} 
  const badge=el('accountRank')
  if(badge){badge.hidden=role==='guest';badge.textContent=roleLabel(role)}
 }
 async function refreshRole(){
- const wasStaff=staff(),epoch=++authEpoch
+ const epoch=++authEpoch
  try{
   const {data}=await accountClient.auth.getSession(), id=data.session?.user?.id||null
   const info=await api('me')
@@ -70,7 +68,6 @@ async function refreshRole(){
   }
   role=info.role;displayName=info.name
  }catch{if(epoch!==authEpoch)return;role='guest';userId=null;localTest={};displayName='Guest'}
- if(!wasStaff&&staff()&&typeof state!=='undefined'&&state==='menu'&&typeof preferredLeague!=='undefined'&&typeof switchLeague==='function'&&league!==preferredLeague)switchLeague(preferredLeague)
  refreshLauncher()
  if(isOpen()){el('communityIdentity').textContent='Alpha 0.6 · '+displayName+' · '+roleLabel(role)}
 }

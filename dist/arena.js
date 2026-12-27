@@ -4,7 +4,7 @@ const band=new Audio(), shared=[92,134,137,166,111,120,125,129,151,164,165,167],
 const bandTrackTitles=["Hail New Mexico","Spartan Fight Song","Hail the Utah Aggies","Victory March","Hurricane Fight Song","Southern Miss to the Top","Eagles Fight Song","Fight Mass","U of Toledo","Forward Falcons","WMU Fight Song","Nevada Fight Song","Fight Temple Fight","Old Dominion University","MNSU Fight Song","Huskie Fight Song","Rice Fight Song","USF Fight Song","Trojans One and All","ASU Loyalty Song","SDSU Fight Song","The ULM Fight Song","Louisiana Tech Fight Song (Fight for Old Red & Blue)","Go FIU (Fight Song)","Fight Panthers","Win With The Rebels","The Cavalier Song","FAU Fight Song","Stand Up And Cheer","Go Tigers Go!","Sons of California","Fight Varsity","Akron Fight Song (Blue & Gold)","Miami March Song","MTSU Fight Song","UConn Husky","Kent State Fight Song","Fight","Central Fight Song","Stand Up And Cheer Ohio","Demon Deacon Joy","Fan The Flames","Down the Field","All Hail to Washington State","UTSA Fight Song","The Charlotte 49ers Fight Song","Fight Team Fight","El Paso Fight","Go! U Northwestern Go","Fight","Fight!","Ragin' Cajuns Fight Song","Fight Song","Go Bobcats","O’ Here’s To Wake Forest","Sons of Westwood","South!","Hail Purdue","E.C. Victory","Every True Son","for Boston","Maryland Fight Song","Iowa State Fights (ISU Fights)","Ragtime Cowboy Joe","KSU Fight Song","Cougar Fight Song","Cheer for Cincinnati","UAB Fight Song","Peruna Sequence","SHSU Fight Song","The Cougar Song","Hail To Old O.S.U.","Sons of Marshall","Fight for California","Baylor Fight Song","Washington State University Fight Song","Fight On Rams (CSU Fight Song)","Hi-Hi-y-ike-us","The Bells Must Ring","North Texas Fight Song","Come Join The Band","Tulane Fight Song","Hail State","Go State!","Fight U of L","Oskee Wow-Wow","Co-Ed","On U of K","The Chant","We're the Chanticleers (CCU Fight Song)","North Carolina State Fight Song","Wildcat Victory","Rock and Roll, pt. 2 (The Hey Song)","Our Indiana","Minnesota Rouser","Hail to Pitt","Hail West Virginia","Orange & Blue","Tech Triumph","Notre Dame!","TCU Fight Song","University of North Carolina Chapel Hill, I’m A Tar Heel Born - Hark The Sound","I'm a Jayhawk","The U.S. Air Force Song","Ride 'em Cowboys","Little Bow","James Madison University Fight Song","Noble Men of Kyle","Charge On (UCF Fight Song)","Iowa Fight Song","Utah Man","First Down","JSU Fight Song","Bandits","Fight Raiders Fight","Waving Song","Wabash Cannonball","Maroon and Gold","Geaux Tigers","Fight for CU","Hockey Cheer","Bow Down To Washington","Arkansas Fight Song","Dear Old Nebraska U (There Is No Place Like Nebraska)","Brave Old Army Team","Dynamite (When Vandy Starts To Fight)","Rebel March (Forward Rebels)","Step To The Rear","Mighty Bruins Theme","First Down Cheer","Ramblin' Wreck From Georgia Tech","Let's Go Blue (Version 2)","Let's Go Blue (Version 1)","Victory for MSU","Trombone Cheer","Wisconsin","War Eagle","Eat Em Up","University of Miami Fight Song","Anchors Aweigh","FSU Fight Song","Victory Clog","Roll Tide Roll","Fight On!","State!","The Orange and Blue","Fight For LSU","Tiger Rag","Boomer Sooner","Aggie War Hymn","Tribute To Troy","First Down","Tiger Rag","War Chant","Across the Field","Notre Dame Victory March","Go Gators","The Victors","Mighty Oregon","Yea Alabama","Buckeye Battle Cry","Rocky Top","Glory!","Texas Fight","Mars","Third Down","Talkin' Out Of The Side Of Your Neck","Dies Irae"]
 let bandTrackId=-1
 function currentBandTitle(){return bandActive&&!band.ended?(bandTrackTitles[bandTrackId]||'Band track '+(bandTrackId+1)):''}
-let bandTeam=-1,crowd,league=1,preferredLeague=1,bandRotation={}
+let bandTeam=-1,crowd,league=0,preferredLeague=0,bandRotation={}
 let setupArenaKey='',menuSide='',uniformTeam=-1,uniformDefault=0,uniformPart='jersey',uniformPreviewIndex=0,uniformPreviewRoster=[],uniformFace=1
 let bandScene='',bandScenePlay=false,scoreCues=0,bandActive=false
 let favoriteTeam=-1,favoriteDefault=false
@@ -56,7 +56,12 @@ for(const picker of ballPickers){
  for(let i=0;i<50;i++){
   const name=ballColors[Math.floor(i/5)]+' / '+ballStyles[i%5],option=document.createElement('button')
   option.type='button';option.setAttribute('aria-label',name);option.title=name;option.append(makeBallPreview(i))
-  option.addEventListener('click',()=>{ballPattern=i;try{localStorage.setItem('rbbl.ballPattern',String(i))}catch{};syncBallPickers()})
+  option.addEventListener('click',()=>{ballPattern=i;try{localStorage.setItem('rbbl.ballPattern',String(i))}catch{};syncBallPickers()
+   if(picker.id==='ballLobby'&&window.matchMedia?.('(pointer:coarse),(max-width:799px),(max-height:540px),(display-mode:standalone)').matches){
+    picker.open=false
+    picker.querySelector('summary')?.focus({preventScroll:true})
+   }
+  })
   grid.append(option)
  }
 }
@@ -188,8 +193,8 @@ function menuRefresh(){
  $('notice').textContent=league?(teams[home][6].length?'HOME BAND  /  '+teams[home][6].length+' TRACK'+(teams[home][6].length===1?'':'S'):'SHARED PEP BAND'):'30 TEAMS   /   PRO BASKETBALL'
 }
 function switchLeague(i){
- if(i===1 && !window.arcadeCommunity?.canAccessFull()){preferredLeague=1;i=0}
- else if(window.arcadeCommunity?.canAccessFull()) preferredLeague=i
+ if(i!==0&&i!==1)return
+ preferredLeague=i
  if(menuSide)closeMenuSide()
  band.pause();bandActive=false;$('listen').textContent='▶ BAND';league=i;[home,away]=choices[i];$('rules').value=i?'ncaa':'nba';menuRefresh()
 }
@@ -211,7 +216,7 @@ function results(){
 function choose(i){
  picking=i;$('query').value='';$('musicOnly').checked=false;$('filter').hidden=!league
  $('chooseTitle').textContent=(i?'AWAY':'HOME')+'  /  '+(league?'D1 COLLEGE':'NBA')
- openMenuSide('picker');results();$('query').focus()
+ openMenuSide('picker');results();if(!window.matchMedia?.('(pointer:coarse)').matches)$('query').focus()
 }
 $('close').onclick=()=>closeMenuSide()
 $('query').oninput=results;$('musicOnly').onchange=results
@@ -224,17 +229,18 @@ $('listen').onclick=()=>{
  muted=false;$('waves').style.display='';playBand(home);$('listen').textContent='Ⅱ BAND'
 }
 tabs.forEach((b,i)=>b.onclick=()=>switchLeague(i))
-$('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=window.arcadeCommunity?.canAccessFull()?$('rules').value:'nba';wake();start()}
+$('play').onclick=()=>{difficulty=$('difficulty').selectedIndex;rules=$('rules').value==='ncaa'?'ncaa':'nba';wake();start()}
 $('how').onclick=()=>{closeMenuSide();instructions()}
 restoreMatchup();preferredLeague=league;if(favoriteDefault&&favoriteTeam>=0)setFavoriteDefault();else switchLeague(league)
 try{const saved=localStorage.getItem('rbbl.difficulty');if(saved!==null&&/^[0-3]$/.test(saved))$('difficulty').selectedIndex=Number(saved)}catch{}
 $('difficulty').addEventListener('change',()=>{try{localStorage.setItem('rbbl.difficulty',String($('difficulty').selectedIndex))}catch{}})
 let page='intro'
 function showPage(next){
- closeMenuSide();page=next
+ const changed=page!==next;closeMenuSide();page=next
  band.pause();bandActive=false;$('listen').textContent='▶ BAND'
  $('lobby').classList.toggle('intro',page==='intro');$('lobby').classList.toggle('setup-screen',page==='exhibition')
  for(let name of ['front','exhibition','options','meterOptions','accountPage'])$(name).hidden=name!==page
+ if(changed){$('match').scrollTop=0;$('ballLobby').open=false;$('panel').scrollTop=0;$('lobby').scrollTop=0}
  if(page==='exhibition'){drawMatchPreview(0);drawMatchPreview(1);refreshSetupArena()}
  if(page==='meterOptions')refreshMeter()
  if(page==='options'){
@@ -287,7 +293,7 @@ function openMenuSide(name){
  $('picker').hidden=name!=='picker'
  $('uniformPanel').hidden=name!=='uniformPanel';$('rosterPanel').hidden=name!=='rosterPanel'
  $('lobby').classList.add('side-open');$('lobby').classList.toggle('uniform-open',name==='uniformPanel')
- if(typeof matchMedia==='function'&&matchMedia('(orientation:portrait), (max-width:750px)').matches)$('menuSide').scrollIntoView({block:'start',behavior:'smooth'})
+ $('menuSide').scrollTop=0
 }
 function closeMenuSide(){
  menuSide='';picking=-1;uniformTeam=-1
