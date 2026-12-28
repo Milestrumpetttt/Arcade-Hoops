@@ -45,7 +45,23 @@ async function task(fn){
 function selectedTest(){
  return staff()&&localTest&&typeof localTest==='object'?localTest:{}
 }
+function buildSwitch31(test){
+ const active=staff()&&!!userId
+ let link=el('buildSwitch31')
+ if(!active){link?.remove();return}
+ if(link)return
+ link=button(test?'RETURN TO PUBLIC GAME':'OPEN TESTER BUILD',()=>{
+  if(!staff()||!userId)return
+  try{if(test)sessionStorage.setItem('arcadehoops.publicPreview','1');else sessionStorage.removeItem('arcadehoops.publicPreview')}catch{}
+  location.assign(test?'/':'/tester/')
+ })
+ link.id='buildSwitch31'
+ link.style.cssText='display:flex;align-items:center;justify-content:space-between;min-height:46px;width:100%;background:#ffbf52;color:#171825;text-shadow:none;touch-action:manipulation;white-space:normal'
+ link.append(create('span','',test?'‹':'▶'))
+ el('accountRank')?.after(link)
+}
 function refreshLauncher(){
+ buildSwitch31(false)
  const launcher=el('communityLauncher'),settings=el('communityGameSettings')
  const gameState=typeof state==='string'?state:'menu'
  launcher.hidden=isOpen() || !staff()
@@ -334,7 +350,7 @@ el('requestRank').onclick=()=>open('requestRank')
 el('communityBack').onclick=close
 document.addEventListener('keydown',event=>{if(!isOpen())return;if(event.key==='Escape'){event.preventDefault();close()}event.stopPropagation()},true)
 document.addEventListener('keyup',event=>{if(isOpen())event.stopPropagation()},true)
-accountClient.auth.onAuthStateChange(event=>{if(!['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION','USER_UPDATED'].includes(event))return;const previousRole=role,previousUser=userId;setTimeout(()=>{refreshRole().then(()=>{if(isOpen()&&(previousRole!==role||previousUser!==userId))navigate(current)})},0)})
+accountClient.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')el('buildSwitch31')?.remove();if(!['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION','USER_UPDATED'].includes(event))return;const previousRole=role,previousUser=userId;setTimeout(()=>{refreshRole().then(()=>{if(isOpen()&&(previousRole!==role||previousUser!==userId))navigate(current)})},0)})
 refreshRole()
 setInterval(refreshLauncher,400)
 setInterval(()=>refreshRole(),45000)
