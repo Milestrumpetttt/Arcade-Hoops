@@ -1,11 +1,11 @@
 (()=>{
  const hint=document.getElementById('saveHint')
  document.getElementById('offlineDownload').addEventListener('click',()=>{
-   hint.textContent='Check Downloads for Arcade-Hoops-0.90.html. If it does not start, try the backup below.'
+   hint.textContent='Check Downloads for Arcade-Hoops-0.91.html. If it does not start, try the backup below.'
  })
  if(new URLSearchParams(location.search).has('backup'))hint.textContent='Direct download unavailable. Use the backup below.'
  const button=document.getElementById('backupDownload'),note=document.getElementById('offlineStatus'),bar=document.getElementById('buildProgress')
- const parts=['a','b','c'].map(k=>'offline-090'+k+'.txt'),name='Arcade-Hoops-0.90.html'
+ const parts=['a','b','c'].map(k=>'offline-090'+k+'.txt'),name='Arcade-Hoops-0.91.html'
  if(new URL(document.referrer||location.href).pathname.startsWith('/tester/'))document.querySelector('header a').href='/tester/'
  async function get(path,type){
   for(let attempt=0;;attempt++){
