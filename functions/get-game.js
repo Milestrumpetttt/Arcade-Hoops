@@ -9,7 +9,7 @@ export async function onRequest({request,env}){
     if(!Array.isArray(sizes)||!sizes.length||sizes.length>24||sizes.some(n=>!Number.isSafeInteger(n)||n<=0||n>20*1024*1024))throw Error('Invalid build')
     const headers={
       'Content-Type':'application/octet-stream',
-      'Content-Disposition':'attachment; filename="Arcade-Hoops-0.93.html"',
+      'Content-Disposition':'attachment; filename="Arcade-Hoops-0.94.html"',
       'Cache-Control':'private, no-store, no-transform',
       'X-Content-Type-Options':'nosniff'
     }
