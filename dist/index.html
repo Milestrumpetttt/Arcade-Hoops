@@ -1150,7 +1150,13 @@ body:is(.arena-intro,.replay-active,.halftime-show) main #pad{visibility:hidden;
 <main><canvas width=640 height=360 aria-label="Arcade Hoops"></canvas>
 <section id="lobby" class="intro">
 <canvas id="setupArena" width="1280" height="720" aria-hidden="true"></canvas>
-<div id="panel">
+<style>
+#lobby .hoopsDiscord{display:none;align-items:center;justify-content:center;gap:9px;color:#fff;text-decoration:none;background:#141932f5;border:1px solid #909bff;border-left:4px solid #8591ff;border-radius:4px;box-shadow:0 3px 0 #070b1a99;font:700 clamp(12px,1cqw,16px)/1.1 system-ui,sans-serif;letter-spacing:.04em;padding:0 14px;min-height:44px;box-sizing:border-box;touch-action:manipulation;pointer-events:auto}
+#lobby .hoopsDiscord svg,#lobby .hoopsDiscord span{color:#aeb7ff}
+#lobby .hoopsDiscord:is(:hover,:focus-visible){background:#414eb8;outline:2px solid white;outline-offset:2px}
+@media(orientation:landscape){#lobby:not(.intro):has(#front:not([hidden]))>.hoopsDiscord{display:flex;position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}}
+@media(orientation:portrait){#lobby:not(.intro) #front:not([hidden])+.hoopsDiscord{display:flex;width:fit-content;margin:12px auto 0;flex-shrink:0}}
+</style><a class="hoopsDiscord" href="https://discord.gg/CeBmFGtzpN" target="_blank" rel="noopener noreferrer" aria-label="Join the Arcade Hoops Discord (opens in a new tab)"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 2 9 1v2h4V1l5 1 2 4 2 8-6 3-2-3H8l-2 3-6-3 2-8ZM6 8v4h3V8Zm7 0v4h3V8Z"/></svg>JOIN DISCORD <span aria-hidden="true">↗</span></a><div id="panel">
 <div id="brand"><img src="arcade-hoops-logo.png" alt="Arcade Hoops"></div>
 <div id="front" class="stack" hidden>
 <button id="quick">PLAY <span>▶</span></button>
@@ -1161,7 +1167,7 @@ body:is(.arena-intro,.replay-active,.halftime-show) main #pad{visibility:hidden;
 <button id="accountOpen">ACCOUNT <span>›</span></button>
 <button id="settings">SETTINGS <span>›</span></button>
 </div>
-<section id="accountPage" class="stack" hidden aria-labelledby="accountHeading">
+<a class="hoopsDiscord" href="https://discord.gg/CeBmFGtzpN" target="_blank" rel="noopener noreferrer" aria-label="Join the Arcade Hoops Discord (opens in a new tab)"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 2 9 1v2h4V1l5 1 2 4 2 8-6 3-2-3H8l-2 3-6-3 2-8ZM6 8v4h3V8Zm7 0v4h3V8Z"/></svg>JOIN DISCORD <span aria-hidden="true">↗</span></a><section id="accountPage" class="stack" hidden aria-labelledby="accountHeading">
 <h2 id="accountHeading">ACCOUNT</h2>
 <div id="accountSignedOut">
  <label for="accountUsername">USERNAME</label><input id="accountUsername" autocomplete="username" minlength="3" maxlength="20">
