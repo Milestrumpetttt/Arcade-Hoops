@@ -1149,7 +1149,44 @@ body:is(.arena-intro,.replay-active,.halftime-show) main #pad{visibility:hidden;
  #lobby.setup-screen #match .team-role{height:28px}
 }
 </style>
-</head>
+<style id="landscape54">
+@media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-height:540px),(orientation:landscape) and (display-mode:standalone) and (max-width:1200px){
+html body.playing{padding:0!important;overflow:hidden}
+html body.playing main,html body.playing main:has(#timeoutCoach:not([hidden])){
+ --u:clamp(40px,min(12.8dvh,7vw),76px);--edge:clamp(6px,1.8dvh,15px);
+ position:fixed!important;inset:0!important;display:block!important;overflow:hidden;
+ width:100vw!important;height:var(--viewH,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+ background:linear-gradient(100deg,#18273c,#080e19 18%,#080e19 82%,#18273c)}
+html body.playing main>canvas,html body.playing main:has(#timeoutCoach:not([hidden]))>canvas{
+ position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+ width:min(100vw,calc(var(--viewH,100dvh) * 1.77777778))!important;max-width:none!important;height:auto!important;max-height:none!important;aspect-ratio:16/9;object-fit:contain}
+body.playing:not(.arena-intro,.replay-active,.halftime-show) main:not(:has(#timeoutCoach:not([hidden]))) #pad{
+ display:block!important;position:absolute;inset:var(--safeT) var(--safeR) var(--safeB) var(--safeL);width:auto;height:auto;padding:0;pointer-events:none;background:transparent;border:0;z-index:4}
+body.playing main #pad #actions{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.playing main #pad #stick{position:absolute;left:var(--edge);bottom:var(--edge);height:calc(2.12 * var(--u));width:calc(2.12 * var(--u));background:#101c30a6;border:2px solid #e3edffb3;box-shadow:inset 0 0 0 5px #17274657;pointer-events:auto}
+body.playing main #pad #stick i{width:42%;height:42%;background:#ffca61;border:2px solid #fff0c2;pointer-events:none}
+body.playing main #pad #actions button{--size:1;position:absolute;right:calc(var(--edge) + var(--x) * var(--u));bottom:calc(var(--edge) + var(--y) * var(--u));width:calc(var(--size) * var(--u));height:calc(var(--size) * var(--u));border-radius:50%;border:1.5px solid #c1d5edca;color:white;background:#101d34e8;font:800 clamp(9px,calc(.18 * var(--u)),14px)/1 system-ui;letter-spacing:-.03em;padding:0;box-shadow:0 2px 4px #0007;pointer-events:auto;touch-action:none}
+body.playing main #pad #actions button[hidden]{display:none!important}
+body.playing main #pad #actions #shoot{--x:0;--y:0;--size:1.47;background:#ffcb63;color:#101823;border-color:#ffebb3;font-size:calc(.22 * var(--u))}
+body.playing main #pad #actions #pass{--x:1.64;--y:0;--size:1.24;background:#acf1e3;color:#122236;font-size:calc(.2 * var(--u))}
+body.playing #actions #jump{--x:.04;--y:1.68;--size:1.08}
+body.playing #actions #cross{--x:1.26;--y:1.53}
+body.playing #actions #spin{--x:2.45;--y:1.36}
+body.playing #actions #back{--x:3.06;--y:.08}
+body.playing main #pad #actions :is(#dash,#screen){left:calc(var(--edge) + 2.36 * var(--u));right:auto;--y:0}
+body.playing main #pad #actions #screen{--y:1.16}
+body.playing main #pad #actions button:active{filter:brightness(1.4);transform:scale(.95)}
+body.playing main>nav{position:absolute;inset:calc(var(--safeT) + 5px) calc(var(--safeR) + 6px) auto calc(var(--safeL) + 6px)!important;display:flex;justify-content:flex-end;gap:4px;pointer-events:none;z-index:5}
+body.playing main>nav button,body.playing main #timeout{position:static!important;width:auto;min-width:36px;max-width:none;height:clamp(36px,10dvh,44px);border-radius:8px;padding:0 7px;font:800 12px system-ui;background:#0e172ce8;pointer-events:auto}
+body.playing main>nav #guide{margin-right:auto}
+body.playing main>nav :is(#sound,#full){display:none}
+body.playing main>nav #pause{order:4}
+body.playing main>nav #cameraToggle{position:static!important;max-width:16vw;min-width:0;height:clamp(36px,10dvh,44px);font:800 10px system-ui;white-space:normal}
+body.playing main #timeout{position:absolute!important;top:calc(var(--safeT) + 5px);left:calc(var(--safeL) + 46px);z-index:6;font-size:10px}
+body.playing main:has(#timeoutCoach:not([hidden])) #pad,body.playing:is(.arena-intro,.replay-active,.halftime-show) main :is(#pad,nav,#timeout){display:none!important}
+body.playing main #timeoutCoach:not([hidden]){z-index:9;max-height:85%;overflow:auto}
+}
+</style></head>
 <main><canvas width=640 height=360 aria-label="Arcade Hoops"></canvas>
 <section id="lobby" class="intro">
 <canvas id="setupArena" width="1280" height="720" aria-hidden="true"></canvas>
